@@ -16,7 +16,7 @@
           <div class="import-section">
             <div class="import-label">导入文件</div>
             <div class="import-grid">
-              <FileInput class="import-block" accept="application/vnd.openxmlformats-officedocument.presentationml.presentation" @change="files => {
+              <FileInput class="import-block" accept="application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.presentationml.slideshow,.pptx,.ppsx" @change="files => {
                 importPPTXFile(files)
                 mainMenuVisible = false
               }">
