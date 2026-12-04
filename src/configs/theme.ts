@@ -1,6 +1,10 @@
 import type { PPTElementOutline, PPTElementShadow } from '@/types/slides'
 
+export type PresetThemeCategory = 'light' | 'dark'
+
 export interface PresetTheme {
+  name?: string
+  category?: PresetThemeCategory
   background: string
   fontColor: string
   fontname: string
@@ -12,6 +16,8 @@ export interface PresetTheme {
 
 export const PRESET_THEMES: PresetTheme[] = [
   {
+    name: 'Classic Blue',
+    category: 'light',
     background: '#ffffff',
     fontColor: '#333333',
     borderColor: '#41719c',
@@ -19,6 +25,8 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#5b9bd5', '#ed7d31', '#a5a5a5', '#ffc000', '#4472c4', '#70ad47'],
   },
   {
+    name: 'Olive Sage',
+    category: 'light',
     background: '#ffffff',
     fontColor: '#333333',
     borderColor: '#5f6f1c',
@@ -26,6 +34,8 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#83992a', '#3c9670', '#44709d', '#a23b32', '#d87728', '#deb340'],
   },
   {
+    name: 'Amber Earth',
+    category: 'light',
     background: '#ffffff',
     fontColor: '#333333',
     borderColor: '#a75f0a',
@@ -33,6 +43,8 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#e48312', '#bd582c', '#865640', '#9b8357', '#c2bc80', '#94a088'],
   },
   {
+    name: 'Electric Cobalt',
+    category: 'light',
     background: '#ffffff',
     fontColor: '#333333',
     borderColor: '#7c91a8',
@@ -40,6 +52,8 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#bdc8df', '#003fa9', '#f5ba00', '#ff7567', '#7676d9', '#923ffc'],
   },
   {
+    name: 'Citrus Leaf',
+    category: 'light',
     background: '#ffffff',
     fontColor: '#333333',
     borderColor: '#688e19',
@@ -47,6 +61,8 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#90c225', '#54a121', '#e6b91e', '#e86618', '#c42f19', '#918756'],
   },
   {
+    name: 'Sky Aqua',
+    category: 'light',
     background: '#ffffff',
     fontColor: '#333333',
     borderColor: '#4495b0',
@@ -54,6 +70,8 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#1cade4', '#2683c6', '#27ced7', '#42ba97', '#3e8853', '#62a39f'],
   },
   {
+    name: 'Sage Parchment',
+    category: 'light',
     background: '#e9efd6',
     fontColor: '#333333',
     borderColor: '#782009',
@@ -61,6 +79,8 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#a5300f', '#de7e18', '#9f8351', '#728653', '#92aa4c', '#6aac91'],
   },
   {
+    name: 'Deep Lagoon',
+    category: 'dark',
     background: '#17444e',
     fontColor: '#ffffff',
     borderColor: '#800c0b',
@@ -68,6 +88,8 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#b01513', '#ea6312', '#e6b729', '#6bab90', '#55839a', '#9e5d9d'],
   },
   {
+    name: 'Plum Dusk',
+    category: 'dark',
     background: '#36234d',
     fontColor: '#ffffff',
     borderColor: '#830949',
@@ -75,13 +97,17 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#b31166', '#e33d6f', '#e45f3c', '#e9943a', '#9b6bf2', '#d63cd0'],
   },
   {
-    background: '#247fad',
+    name: 'Cerulean Tide',
+    category: 'dark',
+    background: '#2279a5',
     fontColor: '#ffffff',
     borderColor: '#032e45',
     fontname: '',
     colors: ['#052f61', '#a50e82', '#14967c', '#6a9e1f', '#e87d37', '#c62324'],
   },
   {
+    name: 'Abyssal Teal',
+    category: 'dark',
     background: '#103f55',
     fontColor: '#ffffff',
     borderColor: '#2d7f8a',
@@ -89,6 +115,8 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#40aebd', '#97e8d5', '#a1cf49', '#628f3e', '#f2df3a', '#fcb01c'],
   },
   {
+    name: 'Royal Indigo',
+    category: 'dark',
     background: '#242367',
     fontColor: '#ffffff',
     borderColor: '#7d2b8d',
@@ -96,6 +124,8 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#ac3ec1', '#477bd1', '#46b298', '#90ba4c', '#dd9d31', '#e25345'],
   },
   {
+    name: 'Warm Ochre',
+    category: 'light',
     background: '#e4b75e',
     fontColor: '#333333',
     borderColor: '#b68317',
@@ -103,6 +133,8 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#a5644e', '#b58b80', '#c3986d', '#a19574', '#c17529', '#826277'],
   },
   {
+    name: 'Charcoal Pop',
+    category: 'dark',
     background: '#333333',
     fontColor: '#ffffff',
     borderColor: '#7c91a8',
@@ -110,6 +142,8 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#bdc8df', '#003fa9', '#f5ba00', '#ff7567', '#7676d9', '#923ffc'],
   },
   {
+    name: 'Bronze Slate',
+    category: 'dark',
     background: '#2b2b2d',
     fontColor: '#ffffff',
     borderColor: '#893011',
@@ -117,10 +151,175 @@ export const PRESET_THEMES: PresetTheme[] = [
     colors: ['#bc451b', '#d3ba68', '#bb8640', '#ad9277', '#a55a43', '#ad9d7b'],
   },
   {
+    name: 'Obsidian Gold',
+    category: 'dark',
     background: '#171b1e',
     fontColor: '#ffffff',
     borderColor: '#505050',
     fontname: '',
     colors: ['#6f6f6f', '#bfbfa5', '#dbd084', '#e7bf5f', '#e9a039', '#cf7133'],
+  },
+  // Curated modern Light & Dark themes
+  {
+    name: 'Violet',
+    category: 'light',
+    background: '#ffffff',
+    fontColor: '#1f1b2e',
+    borderColor: '#7c3aed',
+    fontname: '',
+    colors: ['#7c3aed', '#f59e0b', '#6366f1', '#ec4899', '#14b8a6', '#5b5670'],
+  },
+  {
+    name: 'Ocean',
+    category: 'light',
+    background: '#f8fafc',
+    fontColor: '#0f172a',
+    borderColor: '#0369a1',
+    fontname: '',
+    colors: ['#0369a1', '#14b8a6', '#0284c7', '#f59e0b', '#6366f1', '#475569'],
+  },
+  {
+    name: 'Forest',
+    category: 'light',
+    background: '#fbfaf5',
+    fontColor: '#1c1917',
+    borderColor: '#3f6212',
+    fontname: '',
+    colors: ['#3f6212', '#ca8a04', '#15803d', '#b45309', '#0f766e', '#57534e'],
+  },
+  {
+    name: 'Coral',
+    category: 'light',
+    background: '#fffaf7',
+    fontColor: '#2b1d16',
+    borderColor: '#c2410c',
+    fontname: '',
+    colors: ['#c2410c', '#0e7490', '#ea580c', '#d97706', '#be185d', '#6b5146'],
+  },
+  {
+    name: 'Slate',
+    category: 'light',
+    background: '#ffffff',
+    fontColor: '#0f172a',
+    borderColor: '#1e293b',
+    fontname: '',
+    colors: ['#1e293b', '#e11d48', '#334155', '#2563eb', '#0d9488', '#64748b'],
+  },
+  {
+    name: 'Rose',
+    category: 'light',
+    background: '#fff7f9',
+    fontColor: '#2a1520',
+    borderColor: '#be185d',
+    fontname: '',
+    colors: ['#be185d', '#7c3aed', '#e11d48', '#d97706', '#0f766e', '#6b4a57'],
+  },
+  {
+    name: 'Sand',
+    category: 'light',
+    background: '#faf7f0',
+    fontColor: '#292114',
+    borderColor: '#92400e',
+    fontname: '',
+    colors: ['#92400e', '#065f46', '#b45309', '#1d4ed8', '#9f1239', '#5f533c'],
+  },
+  {
+    name: 'Midnight',
+    category: 'dark',
+    background: '#0f172a',
+    fontColor: '#f8fafc',
+    borderColor: '#38bdf8',
+    fontname: '',
+    colors: ['#38bdf8', '#f472b6', '#818cf8', '#34d399', '#fbbf24', '#94a3b8'],
+  },
+  {
+    name: 'Graphite',
+    category: 'dark',
+    background: '#18181b',
+    fontColor: '#fafafa',
+    borderColor: '#a3e635',
+    fontname: '',
+    colors: ['#a3e635', '#fb923c', '#38bdf8', '#f472b6', '#facc15', '#a1a1aa'],
+  },
+  {
+    name: 'Emerald Night',
+    category: 'dark',
+    background: '#052e2b',
+    fontColor: '#ecfdf5',
+    borderColor: '#34d399',
+    fontname: '',
+    colors: ['#34d399', '#fbbf24', '#2dd4bf', '#60a5fa', '#fb7185', '#a7f3d0'],
+  },
+  {
+    name: 'Obsidian Indigo',
+    category: 'dark',
+    background: '#11131a',
+    fontColor: '#f1f5f9',
+    borderColor: '#818cf8',
+    fontname: '',
+    colors: ['#818cf8', '#38bdf8', '#c084fc', '#34d399', '#fbbf24', '#94a3b8'],
+  },
+  {
+    name: 'Warm Ivory',
+    category: 'light',
+    background: '#f9f6f0',
+    fontColor: '#1f1d1a',
+    borderColor: '#8c5a3c',
+    fontname: '',
+    colors: ['#8c5a3c', '#2d6a4f', '#b5651d', '#3d5a80', '#9b2226', '#6c757d'],
+  },
+  {
+    name: 'Nordic Slate',
+    category: 'light',
+    background: '#f4f7fa',
+    fontColor: '#1a2332',
+    borderColor: '#3b6998',
+    fontname: '',
+    colors: ['#3b6998', '#2a9d8f', '#5e81ac', '#e76f51', '#8fbcbb', '#4c566a'],
+  },
+  {
+    name: 'Deep Burgundy',
+    category: 'dark',
+    background: '#230f18',
+    fontColor: '#fdf2f4',
+    borderColor: '#f472b6',
+    fontname: '',
+    colors: ['#f472b6', '#fbbf24', '#fb7185', '#c084fc', '#34d399', '#e2a3b7'],
+  },
+  {
+    name: 'Charcoal Sage',
+    category: 'dark',
+    background: '#1c211e',
+    fontColor: '#eef3ef',
+    borderColor: '#7fb08a',
+    fontname: '',
+    colors: ['#7fb08a', '#e0a96d', '#8ecae6', '#d4a373', '#a3b18a', '#9caea1'],
+  },
+  {
+    name: 'Espresso Gold',
+    category: 'dark',
+    background: '#1c1613',
+    fontColor: '#f8f3eb',
+    borderColor: '#eab308',
+    fontname: '',
+    colors: ['#eab308', '#f59e0b', '#fb923c', '#d6b48a', '#34d399', '#a89f91'],
+  },
+  {
+    name: 'Arctic Teal',
+    category: 'light',
+    background: '#f2fafa',
+    fontColor: '#0d262b',
+    borderColor: '#0f766e',
+    fontname: '',
+    colors: ['#0f766e', '#0284c7', '#14b8a6', '#f59e0b', '#6366f1', '#475569'],
+  },
+  {
+    name: 'Midnight Rose',
+    category: 'dark',
+    background: '#19121e',
+    fontColor: '#faf5ff',
+    borderColor: '#f472b6',
+    fontname: '',
+    colors: ['#f472b6', '#a78bfa', '#38bdf8', '#fbbf24', '#fb7185', '#c4b5fd'],
   },
 ]
