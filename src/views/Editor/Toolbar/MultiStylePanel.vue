@@ -140,7 +140,7 @@ import type { LineStyleType, PPTElement, PPTElementOutline, TableCell } from '@/
 import emitter, { EmitterEvents } from '@/utils/emitter'
 import { FONTS } from '@/configs/font'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
-import { updateTableCellTextAttrs } from '@/utils/prosemirror/table'
+import { updateTableCellTextAttrs } from '@/utils/table'
 
 import SVGLine from './common/SVGLine.vue'
 import ColorButton from '@/components/ColorButton.vue'

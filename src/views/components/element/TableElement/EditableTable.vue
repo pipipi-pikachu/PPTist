@@ -55,13 +55,15 @@
             :rowspan="cell.rowspan"
             :colspan="cell.colspan"
             :data-cell-index="`${rowIndex}_${colIndex}`"
+            :data-formula="cell.formula !== undefined ? '' : undefined"
+            :tabindex="cell.formula !== undefined ? 0 : undefined"
             v-show="!hideCells.includes(`${rowIndex}_${colIndex}`)"
             @mousedown="$event => handleCellMousedown($event, rowIndex, colIndex)"
             @mouseenter="handleCellMouseenter(rowIndex, colIndex)"
             v-contextmenu="(el: HTMLElement) => contextmenus(el)"
           >
             <TableCellEditor
-              v-if="activedCell === `${rowIndex}_${colIndex}`"
+              v-if="activedCell === `${rowIndex}_${colIndex}` && cell.formula === undefined"
               ref="cellEditorRef"
               class="cell-text" 
               :class="{ 'active': activedCell === `${rowIndex}_${colIndex}` }"
@@ -75,7 +77,7 @@
               @changeTextAttrs="attrs => syncTextAttrs(attrs)"
             />
             <div v-else class="cell-text cell-text-static" :style="getTextStyle(getRowHeight(rowIndex), cell.style)">
-              <div class="cell-text-content" v-html="cell.text" />
+              <div class="cell-text-content" v-html="displayData[rowIndex][colIndex].text" />
             </div>
           </td>
         </tr>
@@ -97,10 +99,9 @@ import type { ContextmenuItem } from '@/components/Contextmenu/types'
 import { KEYS } from '@/configs/hotkey'
 import emitter, { EmitterEvents, type TableCommand, type TableTextCommand } from '@/utils/emitter'
 import message from '@/utils/message'
-import { defaultTableTextAttrs, getTableTextAttrs, parseTableText, serializeTableText, replaceTableText, plainTextToTableHTML, updateTableCellTextAttrs, type TableTextAttrs } from '@/utils/prosemirror/table'
-import { getCellStyle, getTextStyle, getTableRowHeight } from './utils'
-import useHideCells from './useHideCells'
-import useSubThemeColor from './useSubThemeColor'
+import { defaultTableTextAttrs, getTableTextAttrs, parseTableText, serializeTableText, replaceTableText, plainTextToTableHTML, type TableTextAttrs } from '@/utils/prosemirror/table'
+import { getHiddenTableCells, getTableDisplayData, updateTableCellTextAttrs, updateTableFormulaReferences } from '@/utils/table'
+import useTableStyle, { getCellStyle, getTextStyle, getTableRowHeight } from './useTableStyle'
 
 import TableCellEditor from './TableCellEditor.vue'
 
@@ -119,7 +120,7 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-  (event: 'change', payload: TableCell[][], options?: { ignore?: boolean }): void
+  (event: 'change', payload: TableCell[][], options?: { ignore?: boolean; immediate?: boolean }): void
   (event: 'changeRowHeights', payload: number[]): void
   (event: 'changeColWidths', payload: number[]): void
   (event: 'changeSelectedCells', payload: string[]): void
@@ -155,7 +156,7 @@ watch(() => props.data, data => {
   const cellsById = new Map(data.flat().map(cell => [cell.id, cell]))
   for (const [id, cached] of cellEditorStates) {
     const cell = cellsById.get(id)
-    if (!cell) {
+    if (!cell || cell.formula !== undefined) {
       cellEditorStates.delete(id)
       continue
     }
@@ -184,10 +185,11 @@ const tableCells = computed<TableCell[][]>({
     emit('change', newData)
   },
 })
+const displayData = computed(() => getTableDisplayData(tableCells.value))
 
 // 主题辅助色
 const theme = computed(() => props.theme)
-const { subThemeColor } = useSubThemeColor(theme)
+const { subThemeColor } = useTableStyle(theme)
 
 // 计算表格每一列的列宽和总宽度
 const colSizeList = ref<number[]>([])
@@ -245,8 +247,7 @@ const dragLinePosition = computed(() => {
 })
 
 // 无效的单元格位置（被合并的单元格位置）集合
-const cells = computed(() => props.data)
-const { hideCells } = useHideCells(cells)
+const hideCells = computed(() => [...getHiddenTableCells(props.data)])
 
 // 当前选中的单元格集合
 const selectedCells = computed(() => {
@@ -299,7 +300,10 @@ watch([selectedCells, handleElementId, () => props.data], () => {
   // 未进入单格编辑时，使用首个选中单元格的文字样式；未选格时使用左上角。
   const [row, col] = (selectedCells.value[0] || '0_0').split('_').map(Number)
   const cell = tableCells.value[row]?.[col]
-  if (cell) syncTextAttrs(getTableTextAttrs(EditorState.create({ doc: parseTableText(cell.text) }), cell.style))
+  if (cell) {
+    const text = cell.formula === undefined ? cell.text : ''
+    syncTextAttrs(getTableTextAttrs(EditorState.create({ doc: parseTableText(text) }), cell.style))
+  }
 }, { immediate: true, flush: 'post' })
 
 const updateTextAttrs = ({ targetId, attrs }: TableTextCommand) => {
@@ -345,6 +349,7 @@ const handleCellMousedown = (e: MouseEvent, rowIndex: number, colIndex: number) 
       // 静态节点被替换后，按本次点击坐标恢复光标，而不是只恢复旧选区。
       e.preventDefault()
       focusActiveCell({ left: e.clientX, top: e.clientY })
+      if (tableCells.value[rowIndex][colIndex].formula !== undefined) (e.currentTarget as HTMLElement).focus()
     }
   }
 }
@@ -389,6 +394,7 @@ const selectAll = () => {
 // 删除一行
 const deleteRow = (rowIndex: number) => {
   const _tableCells: TableCell[][] = JSON.parse(JSON.stringify(tableCells.value))
+  updateTableFormulaReferences(_tableCells, { axis: 'row', index: rowIndex, remove: true })
 
   const targetCells = tableCells.value[rowIndex]
   const hideCellsPos = []
@@ -418,6 +424,7 @@ const deleteRow = (rowIndex: number) => {
 // 删除一列
 const deleteCol = (colIndex: number) => {
   const _tableCells: TableCell[][] = JSON.parse(JSON.stringify(tableCells.value))
+  updateTableFormulaReferences(_tableCells, { axis: 'col', index: colIndex, remove: true })
 
   const hideCellsPos = []
   for (let i = 0; i < tableCells.value.length; i++) {
@@ -444,6 +451,7 @@ const deleteCol = (colIndex: number) => {
 // 插入一行
 const insertRow = (rowIndex: number) => {
   const _tableCells: TableCell[][] = JSON.parse(JSON.stringify(tableCells.value))
+  updateTableFormulaReferences(_tableCells, { axis: 'row', index: rowIndex })
 
   const rowCells: TableCell[] = []
   for (let i = 0; i < _tableCells[0].length; i++) {
@@ -467,7 +475,9 @@ const insertRow = (rowIndex: number) => {
 
 // 插入一列
 const insertCol = (colIndex: number) => {
-  tableCells.value = tableCells.value.map(item => {
+  const data: TableCell[][] = JSON.parse(JSON.stringify(tableCells.value))
+  updateTableFormulaReferences(data, { axis: 'col', index: colIndex })
+  tableCells.value = data.map(item => {
     const cell = {
       colspan: 1,
       rowspan: 1,
@@ -618,6 +628,8 @@ const clearSelectedCellText = () => {
     for (let j = 0; j < _tableCells[i].length; j++) {
       if (selectedCells.value.includes(`${i}_${j}`)) {
         _tableCells[i][j].text = ''
+        delete _tableCells[i][j].formula
+        delete _tableCells[i][j].formulaDecimalPlaces
       }
     }
   }
@@ -627,7 +639,9 @@ const clearSelectedCellText = () => {
 const focusActiveCell = (coords?: { left: number; top: number }) => {
   const targetCell = activedCell.value
   nextTick(() => {
-    if (activedCell.value === targetCell) cellEditorRef.value?.[0]?.focus(coords)
+    if (activedCell.value !== targetCell) return
+    if (cellEditorRef.value?.[0]) cellEditorRef.value[0].focus(coords)
+    else tableRef.value?.querySelector<HTMLElement>(`[data-cell-index="${targetCell}"]`)?.focus()
   })
 }
 
@@ -726,8 +740,10 @@ const keydownListener = (e: KeyboardEvent) => {
   }
 
   const key = e.key.toUpperCase()
+  const [row, col] = selectedCells.value[0].split('_').map(Number)
+  const formulaCell = selectedCells.value.length === 1 && tableCells.value[row]?.[col]?.formula !== undefined
   if ((e.ctrlKey || e.metaKey) && (key === KEYS.Z || key === KEYS.Y)) {
-    if (selectedCells.value.length === 1) return
+    if (selectedCells.value.length === 1 && !formulaCell) return
     e.preventDefault()
     if (key === KEYS.Y || e.shiftKey) emit('redo')
     else emit('undo')
@@ -759,25 +775,25 @@ const keydownListener = (e: KeyboardEvent) => {
       insertCol(colIndex + 1)
     }
     else if (key === KEYS.UP) {
-      if (cellEditorRef.value?.[0]?.isAtBoundary('start')) {
+      if (formulaCell || cellEditorRef.value?.[0]?.isAtBoundary('start')) {
         e.preventDefault()
         moveActiveCell('UP')
       }
     }
     else if (key === KEYS.DOWN) {
-      if (cellEditorRef.value?.[0]?.isAtBoundary('end')) {
+      if (formulaCell || cellEditorRef.value?.[0]?.isAtBoundary('end')) {
         e.preventDefault()
         moveActiveCell('DOWN')
       }
     }
     else if (key === KEYS.LEFT) {
-      if (cellEditorRef.value?.[0]?.isAtBoundary('start')) {
+      if (formulaCell || cellEditorRef.value?.[0]?.isAtBoundary('start')) {
         e.preventDefault()
         moveActiveCell('LEFT')
       }
     }
     else if (key === KEYS.RIGHT) {
-      if (cellEditorRef.value?.[0]?.isAtBoundary('end')) {
+      if (formulaCell || cellEditorRef.value?.[0]?.isAtBoundary('end')) {
         e.preventDefault()
         moveActiveCell('RIGHT')
       }
@@ -797,6 +813,7 @@ onUnmounted(() => {
 
 // 单元格文字输入时更新表格数据
 const handleInput = (value: string, rowIndex: number, colIndex: number, ignore: boolean) => {
+  if (tableCells.value[rowIndex]?.[colIndex]?.formula !== undefined) return
   // 内容立即提交，历史快照仍由父组件防抖，切格时不会遗留待提交的输入。
   const data = [...tableCells.value]
   data[rowIndex] = [...data[rowIndex]]
@@ -825,7 +842,7 @@ const insertExcelData = async (data: string[][], rowIndex: number, colIndex: num
       for (let j = 0; j < maxCol; j++) {
         const col = colIndex + j
         const cell = cells[row][col]
-        if (!cell) continue
+        if (!cell || cell.formula !== undefined) continue
 
         let value = plainTextToTableHTML(data[i][j])
         const editor = activedCell.value === `${row}_${col}` ? cellEditorRef.value?.[0] : null
@@ -881,6 +898,39 @@ const getCommandTargetCell = () => {
 
 const execTableCommand = (payload: TableCommand) => {
   if (payload.targetId !== props.elementId) return
+
+  if (payload.command === 'set-formula-decimal-places') {
+    if (handleElementId.value !== props.elementId) return
+    const places = payload.formulaDecimalPlaces
+    if (places === undefined || places !== null && (!Number.isInteger(places) || places < 0 || places > 5)) return
+    const data = tableCells.value.map((row, r) => row.map((cell, c) => {
+      if (cell.id !== payload.cellId || cell.formula === undefined || isHideCell(r, c)) return cell
+      if (cell.formulaDecimalPlaces === (places ?? undefined)) return cell
+      const result = { ...cell }
+      if (places === null) delete result.formulaDecimalPlaces
+      else result.formulaDecimalPlaces = places
+      return result
+    }))
+    if (data.some((row, r) => row.some((cell, c) => cell !== tableCells.value[r][c]))) emit('change', data, { immediate: true })
+    return
+  }
+
+  if (payload.command === 'set-formula') {
+    if (handleElementId.value !== props.elementId || payload.formula === undefined) return
+    const data = tableCells.value.map((row, r) => row.map((cell, c) => {
+      if (cell.id !== payload.cellId || isHideCell(r, c)) return cell
+      if (payload.formula === cell.formula || payload.formula === null && cell.formula === undefined) return cell
+      cellEditorStates.delete(cell.id)
+      if (payload.formula === null) return { ...displayData.value[r][c] }
+      const style = cell.formula === undefined
+        ? { ...cell.style, ...getTableTextAttrs(EditorState.create({ doc: parseTableText(cell.text) }), cell.style) }
+        : cell.style
+      return { ...cell, style, text: '', formula: payload.formula }
+    }))
+    if (!data.some((row, r) => row.some((cell, c) => cell !== tableCells.value[r][c]))) return
+    emit('change', data, { immediate: true })
+    return
+  }
 
   const targetCell = getCommandTargetCell()
   const isBefore = payload.position === 'before'
@@ -1046,6 +1096,7 @@ table {
 
   .cell {
     position: relative;
+    outline: 0;
     white-space: normal;
     word-wrap: break-word;
     vertical-align: middle;

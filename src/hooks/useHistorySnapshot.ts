@@ -1,7 +1,6 @@
 import { debounce, throttle, type DebouncedFunc } from 'lodash'
 import { useSnapshotStore } from '@/store'
 
-// 同一文稿的修改可能来自不同组件；排序前需要提交这些组件尚未执行的快照。
 const pendingSnapshots = new WeakMap<ReturnType<typeof useSnapshotStore>, Set<DebouncedFunc<() => Promise<void>>>>()
 
 export default () => {
@@ -20,9 +19,15 @@ export default () => {
     saveSnapshot()
   }
 
+  const flushHistorySnapshot = () => saveSnapshot.flush()
+  const cancelHistorySnapshot = () => {
+    pending.delete(saveSnapshot)
+    saveSnapshot.cancel()
+  }
+
   const flushHistorySnapshots = () => {
     if (!pending.size) return
-    // 待执行任务都读取当前文稿，合并为一次写入即可保留排序前的完整状态。
+
     for (const save of pending) save.cancel()
     pending.clear()
     return snapshotStore.addSnapshot()
@@ -40,6 +45,8 @@ export default () => {
 
   return {
     addHistorySnapshot,
+    flushHistorySnapshot,
+    cancelHistorySnapshot,
     flushHistorySnapshots,
     redo,
     undo,

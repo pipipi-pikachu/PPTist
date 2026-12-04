@@ -22,8 +22,11 @@ export interface RichTextCommand {
 
 export interface TableCommand {
   targetId: string
-  command: 'insert-row' | 'insert-col' | 'delete-row' | 'delete-col'
+  command: 'insert-row' | 'insert-col' | 'delete-row' | 'delete-col' | 'set-formula' | 'set-formula-decimal-places'
   position?: 'before' | 'after'
+  cellId?: string
+  formula?: string | null
+  formulaDecimalPlaces?: number | null
 }
 
 export interface TableTextCommand {

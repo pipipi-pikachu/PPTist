@@ -14,6 +14,7 @@ import { encrypt } from '@/utils/crypto'
 import { svg2Base64 } from '@/utils/svg2Base64'
 import message from '@/utils/message'
 import { parseTableText, serializeTableText } from '@/utils/prosemirror/table'
+import { getHiddenTableCells, getTableDisplayData } from '@/utils/table'
 
 import BaseLatexElement from '@/views/components/element/LatexElement/BaseLatexElement.vue'
 import BaseShapeElement from '@/views/components/element/ShapeElement/BaseShapeElement.vue'
@@ -900,19 +901,8 @@ export default () => {
         }
 
         else if (el.type === 'table') {
-          const hiddenCells = []
-          for (let i = 0; i < el.data.length; i++) {
-            const rowData = el.data[i]
-
-            for (let j = 0; j < rowData.length; j++) {
-              const cell = rowData[j]
-              if (cell.colspan > 1 || cell.rowspan > 1) {
-                for (let row = i; row < i + cell.rowspan; row++) {
-                  for (let col = row === i ? j + 1 : j; col < j + cell.colspan; col++) hiddenCells.push(`${row}_${col}`)
-                }
-              }
-            }
-          }
+          const displayData = getTableDisplayData(el.data)
+          const hiddenCells = [...getHiddenTableCells(el.data)]
 
           const tableData = []
 
@@ -964,7 +954,7 @@ export default () => {
               if (cell.style?.color) cellOptions.color = formatColor(cell.style.color).color
 
               if (!hiddenCells.includes(`${i}_${j}`)) {
-                const text = formatHTML(serializeTableText(parseTableText(cell.text)).replace(/<p><\/p>/g, '<p><br></p>'))
+                const text = formatHTML(serializeTableText(parseTableText(displayData[i][j].text)).replace(/<p><\/p>/g, '<p><br></p>'))
                 _row.push({
                   text: text.length ? text : '',
                   options: cellOptions,

@@ -52,7 +52,6 @@
 
 <script lang="ts" setup>
 import { nextTick, onMounted, onUnmounted, ref, watch, useTemplateRef } from 'vue'
-import { debounce } from 'lodash'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useSnapshotStore } from '@/store'
 import type { PPTTableElement, TableCell } from '@/types/slides'
@@ -73,21 +72,20 @@ const { canvasScale, handleElementId, isScaling } = storeToRefs(mainStore)
 
 const elementRef = useTemplateRef<HTMLElement>('elementRef')
 
-const { undo, redo } = useHistorySnapshot()
+const { undo, redo, addHistorySnapshot, flushHistorySnapshot, cancelHistorySnapshot, flushHistorySnapshots } = useHistorySnapshot()
 const snapshotStore = useSnapshotStore()
-const addHistorySnapshot = debounce(() => snapshotStore.addSnapshot(), 300, { trailing: true })
 
 // 全局回滚会替换 slides，取消旧编辑的待保存快照，避免覆盖重做记录。
 watch(() => slidesStore.slides, () => {
-  addHistorySnapshot.cancel()
+  cancelHistorySnapshot()
 }, { flush: 'sync' })
 
 const undoTable = async () => {
-  await addHistorySnapshot.flush()
+  await flushHistorySnapshots()
   undo()
 }
 const redoTable = async () => {
-  await addHistorySnapshot.flush()
+  await flushHistorySnapshots()
   redo()
 }
 
@@ -155,18 +153,20 @@ onMounted(() => {
   if (elementRef.value) resizeObserver.observe(elementRef.value)
 })
 onUnmounted(() => {
-  addHistorySnapshot.flush()
+  flushHistorySnapshot()
   if (elementRef.value) resizeObserver.unobserve(elementRef.value)
 })
 
 // 更新表格内容数据
-const updateTableCells = (data: TableCell[][], options: { ignore?: boolean } = {}) => {
+const updateTableCells = (data: TableCell[][], options: { ignore?: boolean; immediate?: boolean } = {}) => {
+  if (options.immediate) flushHistorySnapshots()
   slidesStore.updateElement({
     id: props.elementInfo.id, 
     props: { data },
   })
   // 与普通文本一致：内部撤销不新增快照，但保留其他单元格的待保存任务。
-  if (!options.ignore) addHistorySnapshot()
+  if (options.immediate) snapshotStore.addSnapshot()
+  else if (!options.ignore) addHistorySnapshot()
 }
 
 // 更新表格各行最小高度

@@ -64,7 +64,7 @@ export default () => {
             const row = el.data[i]
             for (let j = 0; j < row.length; j++) {
               const cell = row[j]
-              if (!cell.text) continue
+              if (!cell.text || cell.formula !== undefined) continue
               const text = htmlToText(cell.text)
               const rets = text.match(matchRegex)
               rets && textList.push(...new Array(rets.length).fill({
@@ -192,7 +192,7 @@ export default () => {
         const node = document.querySelector(`#editable-element-${target.elId}`)
         if (node) {
           if (target.elType === 'table') {
-            const cells = node.querySelectorAll('.cell-text')
+            const cells = node.querySelectorAll('.cell:not([data-formula]) .cell-text')
             highlightTableText(cells, i)
           }
           else {
@@ -358,7 +358,7 @@ export default () => {
       if (target.elType === 'table') {
         const data = (targetElement as PPTTableElement).data.map(row => {
           return row.map(cell => {
-            if (!cell.text) return cell
+            if (!cell.text || cell.formula !== undefined) return cell
             return {
               ...cell,
               text: replaceAllText(cell.text),

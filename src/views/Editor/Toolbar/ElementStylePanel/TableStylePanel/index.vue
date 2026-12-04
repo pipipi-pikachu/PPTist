@@ -191,6 +191,11 @@
         </Popover>
       </div>
     </template>
+
+    <template v-if="selectedCells.length === 1">
+      <Divider />
+      <TableFormulaPanel />
+    </template>
   </div>
 </template>
 
@@ -203,7 +208,8 @@ import { FONTS } from '@/configs/font'
 import emitter, { EmitterEvents, type TableCommand } from '@/utils/emitter'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
-import ElementOutline from '../common/ElementOutline.vue'
+import ElementOutline from '../../common/ElementOutline.vue'
+import TableFormulaPanel from './TableFormulaPanel.vue'
 import ColorButton from '@/components/ColorButton.vue'
 import TextColorButton from '@/components/TextColorButton.vue'
 import CheckboxButton from '@/components/CheckboxButton.vue'

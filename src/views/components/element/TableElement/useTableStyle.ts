@@ -1,5 +1,6 @@
-import type { CSSProperties } from 'vue'
-import type { PPTElementOutline, TableCellStyle } from '@/types/slides'
+import { ref, watch, type CSSProperties, type Ref } from 'vue'
+import type { PPTElementOutline, TableCellStyle, TableTheme } from '@/types/slides'
+import { getTableSubThemeColor } from '@/utils/element'
 
 export const getTableRowHeight = (rowHeights: number[] | undefined, rowIndex: number, cellMinHeight: number) => {
   return Math.max(rowHeights?.[rowIndex] || cellMinHeight, cellMinHeight)
@@ -44,5 +45,19 @@ export const getTextStyle = (cellMinHeight: number, style?: TableCellStyle): CSS
     justifyContent: vAlignMap[vAlign || 'top'],
     textAlign: align || 'left',
     minHeight: (cellMinHeight - 4) + 'px',
+  }
+}
+
+// 通过表格的主题色计算辅助颜色
+export default (theme: Ref<TableTheme | undefined>) => {
+  const subThemeColor = ref(['', ''])
+  watch(() => theme.value, () => {
+    if (theme.value) {
+      subThemeColor.value = getTableSubThemeColor(theme.value.color)
+    }
+  }, { immediate: true })
+
+  return {
+    subThemeColor,
   }
 }

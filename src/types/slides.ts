@@ -562,6 +562,10 @@ export interface TableCellStyle {
  * 
  * text: 单元格富文本HTML
  * 
+ * formula?: 单元格计算公式，设置后显示计算结果
+ *
+ * formulaDecimalPlaces?: 公式结果显示的小数位数（0～5），未设置时自动显示
+ *
  * style?: 单元格样式
  */
 export interface TableCell {
@@ -569,6 +573,8 @@ export interface TableCell {
   colspan: number
   rowspan: number
   text: string
+  formula?: string
+  formulaDecimalPlaces?: number
   style?: TableCellStyle
 }
 

@@ -5,7 +5,8 @@ import type { Slide } from '@/types/slides'
 import type { PresetTheme } from '@/configs/theme'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import { getLineElementLength } from '@/utils/element'
-import { parseTableText, tableSchema, updateTableCellTextAttrs } from '@/utils/prosemirror/table'
+import { parseTableText, tableSchema } from '@/utils/prosemirror/table'
+import { updateTableCellTextAttrs } from '@/utils/table'
 
 interface ThemeValueWithArea {
   area: number
