@@ -265,21 +265,40 @@
 
     <Divider />
 
-    <div class="title">预置主题</div>
+    <div class="title">
+      <span>预置主题</span>
+      <div class="theme-filter">
+        <span
+          class="filter-item"
+          :class="{ active: themeFilter === 'all' }"
+          @click="themeFilter = 'all'"
+        >全部</span>
+        <span
+          class="filter-item"
+          :class="{ active: themeFilter === 'light' }"
+          @click="themeFilter = 'light'"
+        >浅色</span>
+        <span
+          class="filter-item"
+          :class="{ active: themeFilter === 'dark' }"
+          @click="themeFilter = 'dark'"
+        >深色</span>
+      </div>
+    </div>
     <div class="theme-list">
       <div 
         class="theme-item" 
-        v-for="(item, index) in PRESET_THEMES" 
-        :key="index"
+        v-for="(item, index) in filteredPresetThemes" 
+        :key="item.name || index"
         :style="{
           backgroundColor: item.background,
           fontFamily: item.fontname,
         }"
       >
         <div class="theme-item-content">
-          <div class="text" :style="{ color: item.fontColor }">文字 Aa</div>
+          <div class="text" :style="{ color: item.fontColor }" :title="item.name || '文字 Aa'">{{ item.name || '文字 Aa' }}</div>
           <div class="colors">
-            <div class="color-block" v-for="(color, index) in item.colors" :key="index" :style="{ backgroundColor: color}"></div>
+            <div class="color-block" v-for="(color, colorIndex) in item.colors" :key="colorIndex" :style="{ backgroundColor: color}"></div>
           </div>
 
           <div class="btns">
@@ -319,6 +338,7 @@
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import tinycolor from 'tinycolor2'
 import { useSlidesStore } from '@/store'
 import type { 
   Gradient,
@@ -364,12 +384,21 @@ const themeColorsSettingVisible = ref(false)
 const customViewportSizeVisible = ref(false)
 const currentGradientIndex = ref(0)
 const lineStyleOptions = ref<LineStyleType[]>(['solid', 'dashed', 'dotted'])
+const themeFilter = ref<'all' | 'light' | 'dark'>('all')
+
+const filteredPresetThemes = computed(() => {
+  if (themeFilter.value === 'all') return PRESET_THEMES
+  return PRESET_THEMES.filter(item => {
+    const category = item.category || (tinycolor(item.background).isDark() ? 'dark' : 'light')
+    return category === themeFilter.value
+  })
+})
 
 const background = computed(() => {
   if (!currentSlide.value.background) {
     return {
       type: 'solid',
-      value: '#fff',
+      color: '#fff',
     } as SlideBackground
   }
   return currentSlide.value.background
@@ -458,12 +487,22 @@ const uploadBackgroundImage = (files: FileList) => {
 
 // 应用当前页背景到全部页面
 const applyBackgroundAllSlide = () => {
+  const currentBg = currentSlide.value.background
   const newSlides = slides.value.map(slide => {
     return {
       ...slide,
-      background: currentSlide.value.background,
+      background: currentBg ? JSON.parse(JSON.stringify(currentBg)) : undefined,
     }
   })
+  if (currentBg?.type === 'solid' && currentBg.color) {
+    const color = currentBg.color
+    slidesStore.setTheme({
+      backgroundColor: color,
+      ...(tinycolor.readability(theme.value.fontColor, color) < 2.5
+        ? { fontColor: tinycolor.mostReadable(color, ['#ffffff', '#333333']).toHexString() }
+        : {}),
+    })
+  }
   slidesStore.setSlides(newSlides)
   addHistorySnapshot()
 }
@@ -497,6 +536,7 @@ const updateViewportRatio = (value: string | number) => {
 .title {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   margin-bottom: 10px;
 
   .more {
@@ -505,6 +545,33 @@ const updateViewportRatio = (value: string | number) => {
     .text {
       font-size: 12px;
       margin-right: 3px;
+    }
+  }
+}
+.theme-filter {
+  display: flex;
+  gap: 2px;
+  background-color: #f4f5f7;
+  border-radius: $borderRadius;
+  padding: 2px;
+
+  .filter-item {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 3px;
+    color: #666;
+    cursor: pointer;
+    transition: all $transitionDelay;
+
+    &:hover {
+      color: $textColor;
+    }
+
+    &.active {
+      background-color: #fff;
+      color: $themeColor;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
     }
   }
 }
@@ -566,7 +633,12 @@ const updateViewportRatio = (value: string | number) => {
   }
 
   .text {
-    font-size: 15px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .colors {
     display: flex;

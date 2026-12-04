@@ -482,10 +482,7 @@ export default () => {
     return isSVGBase64 || isSVGUrl
   }
 
-  // 导出PPTX文件
-  const exportPPTX = (_slides: Slide[], masterOverwrite: boolean, ignoreMedia: boolean) => {
-    exporting.value = true
-    const pptx = new pptxgen()
+  const buildPPTXSlides = (pptx: pptxgen, _slides: Slide[], masterOverwrite: boolean, ignoreMedia: boolean) => {
     setPPTXLayout(pptx)
 
     if (masterOverwrite) {
@@ -695,11 +692,16 @@ export default () => {
             pptxSlide.addImage(options)
           }
           else {
+            const [vw, vh] = Array.isArray(el.viewBox) && el.viewBox[0] > 0 && el.viewBox[1] > 0
+              ? el.viewBox
+              : [el.width || 1, el.height || 1]
             const scale = {
-              x: el.width / el.viewBox[0],
-              y: el.height / el.viewBox[1],
+              x: el.width / vw,
+              y: el.height / vh,
             }
-            const points = formatPoints(toPoints(el.path), scale)
+            const fallbackRectPath = `M 0 0 L ${vw} 0 L ${vw} ${vh} L 0 ${vh} Z`
+            const parsedPoints = typeof el.path === 'string' && el.path.trim() ? toPoints(el.path) : []
+            const points = formatPoints(parsedPoints.length ? parsedPoints : toPoints(fallbackRectPath), scale)
   
             let fillColor = formatColor(el.fill)
             if (el.gradient) {
@@ -778,7 +780,9 @@ export default () => {
 
         else if (el.type === 'line') {
           const path = getLineElementPath(el)
-          const points = formatPoints(toPoints(path))
+          const parsedPoints = toPoints(path)
+          if (!parsedPoints.length) continue
+          const points = formatPoints(parsedPoints)
           const { minX, maxX, minY, maxY } = getElementRange(el)
           const c = formatColor(el.color)
 
@@ -1044,6 +1048,20 @@ export default () => {
           }
         }
       }
+    }
+  }
+
+  // 导出PPTX文件
+  const exportPPTX = (_slides: Slide[], masterOverwrite: boolean, ignoreMedia: boolean) => {
+    exporting.value = true
+    const pptx = new pptxgen()
+    try {
+      buildPPTXSlides(pptx, _slides, masterOverwrite, ignoreMedia)
+    }
+    catch {
+      exporting.value = false
+      message.error('导出失败')
+      return
     }
 
     setTimeout(() => {
