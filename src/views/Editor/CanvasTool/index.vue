@@ -1,10 +1,30 @@
 <template>
   <div class="canvas-tool">
     <div class="left-handler">
-      <span class="handler-item" :class="{ 'disable': !canUndo }" v-tooltip="'撤销（Ctrl + Z）'" @click="undo()">
+      <span
+        class="handler-item"
+        :class="{ 'disable': !canUndo }"
+        role="button"
+        tabindex="0"
+        aria-label="撤销"
+        :aria-disabled="!canUndo"
+        v-tooltip="'撤销（Ctrl + Z）'"
+        @click="undo()"
+        @keydown="activateOnKey"
+      >
         <i-icon-park-outline:back />
       </span>
-      <span class="handler-item" :class="{ 'disable': !canRedo }" v-tooltip="'重做（Ctrl + Y）'" @click="redo()">
+      <span
+        class="handler-item"
+        :class="{ 'disable': !canRedo }"
+        role="button"
+        tabindex="0"
+        aria-label="重做"
+        :aria-disabled="!canRedo"
+        v-tooltip="'重做（Ctrl + Y）'"
+        @click="redo()"
+        @keydown="activateOnKey"
+      >
         <i-icon-park-outline:next />
       </span>
       <div class="more">
@@ -15,17 +35,47 @@
             <PopoverMenuItem class="popover-menu-item" center @click="toggleSelectPanel(); moreVisible = false"><i-icon-park-outline:move-one class="icon" />选择窗格</PopoverMenuItem>
             <PopoverMenuItem class="popover-menu-item" center @click="toggleSraechPanel(); moreVisible = false"><i-icon-park-outline:search class="icon" />查找替换</PopoverMenuItem>
           </template>
-          <span class="handler-item">
+          <span class="handler-item" role="button" tabindex="0" aria-label="更多工具" @keydown="activateOnKey">
             <i-icon-park-outline:more />
           </span>
         </Popover>
-        <span class="handler-item" :class="{ 'active': showNotesPanel }" v-tooltip="'批注面板'" @click="toggleNotesPanel()">
+        <span
+          class="handler-item"
+          :class="{ 'active': showNotesPanel }"
+          role="button"
+          tabindex="0"
+          aria-label="批注面板"
+          :aria-pressed="showNotesPanel"
+          v-tooltip="'批注面板'"
+          @click="toggleNotesPanel()"
+          @keydown="activateOnKey"
+        >
           <i-icon-park-outline:comment />
         </span>
-        <span class="handler-item" :class="{ 'active': showSelectPanel }" v-tooltip="'选择窗格'" @click="toggleSelectPanel()">
+        <span
+          class="handler-item"
+          :class="{ 'active': showSelectPanel }"
+          role="button"
+          tabindex="0"
+          aria-label="选择窗格"
+          :aria-pressed="showSelectPanel"
+          v-tooltip="'选择窗格'"
+          @click="toggleSelectPanel()"
+          @keydown="activateOnKey"
+        >
           <i-icon-park-outline:move-one />
         </span>
-        <span class="handler-item" :class="{ 'active': showSearchPanel }" v-tooltip="'查找/替换（Ctrl + F）'" @click="toggleSraechPanel()">
+        <span
+          class="handler-item"
+          :class="{ 'active': showSearchPanel }"
+          role="button"
+          tabindex="0"
+          aria-label="查找替换"
+          :aria-pressed="showSearchPanel"
+          v-tooltip="'查找/替换（Ctrl + F）'"
+          @click="toggleSraechPanel()"
+          @keydown="activateOnKey"
+        >
           <i-icon-park-outline:search />
         </span>
       </div>
@@ -40,7 +90,7 @@
             <PopoverMenuItem center @click="() => { drawText(); textTypeSelectVisible = false }"><i-icon-park-outline:text-rotation-none class="icon" /> 横向文本框</PopoverMenuItem>
             <PopoverMenuItem center @click="() => { drawText(true); textTypeSelectVisible = false }"><i-icon-park-outline:text-rotation-down class="icon" /> 竖向文本框</PopoverMenuItem>
           </template>
-          <span class="arrow"><i-icon-park-outline:down /></span>
+          <span class="arrow" role="button" tabindex="0" aria-label="更多文本框选项" @keydown="activateOnKey"><i-icon-park-outline:down /></span>
         </Popover>
       </div>
       <div class="insert-handler-item group-btn" :class="{ 'active': creatingCustomShape || creatingElement?.type === 'shape' }" v-tooltip="'插入形状'" :offset="10">
@@ -57,7 +107,7 @@
             <PopoverMenuItem center @click="() => { svgPathEditorVisible = true; shapeMenuVisible = false }"><i-icon-park-outline:connection class="icon" />路径绘制</PopoverMenuItem>
             <PopoverMenuItem center @click="() => { drawCustomShape(); shapeMenuVisible = false }"><i-icon-park-outline:writing-fluently class="icon" />自由绘制</PopoverMenuItem>
           </template>
-          <span class="arrow"><i-icon-park-outline:down /></span>
+          <span class="arrow" role="button" tabindex="0" aria-label="更多形状选项" @keydown="activateOnKey"><i-icon-park-outline:down /></span>
         </Popover>
       </div>
       <div class="insert-handler-item group-btn" v-tooltip="'插入图片'">
@@ -72,7 +122,7 @@
             </FileInput>
             <PopoverMenuItem center @click="openImageLibPanel(); imageMenuVisible = false"><i-icon-park-outline:picture class="icon" /> 在线图库</PopoverMenuItem>
           </template>
-          <span class="arrow"><i-icon-park-outline:down /></span>
+          <span class="arrow" role="button" tabindex="0" aria-label="更多图片选项" @keydown="activateOnKey"><i-icon-park-outline:down /></span>
         </Popover>
       </div>
       <Popover trigger="click" v-model:value="linePoolVisible" :offset="10">
@@ -123,7 +173,15 @@
     </div>
 
     <div class="right-handler">
-      <span class="handler-item viewport-size" v-tooltip="'画布缩小（Ctrl + -）'" @click="scaleCanvas('-')">
+      <span
+        class="handler-item viewport-size"
+        role="button"
+        tabindex="0"
+        aria-label="画布缩小"
+        v-tooltip="'画布缩小（Ctrl + -）'"
+        @click="scaleCanvas('-')"
+        @keydown="activateOnKey"
+      >
         <i-icon-park-outline:minus />
       </span>
       <Popover trigger="click" v-model:value="canvasScaleVisible">
@@ -136,12 +194,34 @@
           >{{item}}%</PopoverMenuItem>
           <PopoverMenuItem center @click="resetCanvas(); canvasScaleVisible = false">适应屏幕</PopoverMenuItem>
         </template>
-        <span class="text">{{ canvasScalePercentage }}</span>
+        <span
+          class="text"
+          role="button"
+          tabindex="0"
+          :aria-label="`画布缩放比例：${canvasScalePercentage}`"
+          @keydown="activateOnKey"
+        >{{ canvasScalePercentage }}</span>
       </Popover>
-      <span class="handler-item viewport-size" v-tooltip="'画布放大（Ctrl + =）'" @click="scaleCanvas('+')">
+      <span
+        class="handler-item viewport-size"
+        role="button"
+        tabindex="0"
+        aria-label="画布放大"
+        v-tooltip="'画布放大（Ctrl + =）'"
+        @click="scaleCanvas('+')"
+        @keydown="activateOnKey"
+      >
         <i-icon-park-outline:plus />
       </span>
-      <span class="handler-item viewport-size-adaptation" v-tooltip="'适应屏幕（Ctrl + 0）'" @click="resetCanvas()">
+      <span
+        class="handler-item viewport-size-adaptation"
+        role="button"
+        tabindex="0"
+        aria-label="适应屏幕"
+        v-tooltip="'适应屏幕（Ctrl + 0）'"
+        @click="resetCanvas()"
+        @keydown="activateOnKey"
+      >
         <i-icon-park-outline:full-screen />
       </span>
     </div>
@@ -200,6 +280,13 @@ const { canUndo, canRedo } = storeToRefs(useSnapshotStore())
 const { theme, viewportRatio, viewportSize } = storeToRefs(slidesStore)
 
 const { redo, undo } = useHistorySnapshot()
+
+const activateOnKey = (event: KeyboardEvent) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  event.stopPropagation()
+  ;(event.currentTarget as HTMLElement | null)?.click()
+}
 
 const {
   scaleCanvas,
