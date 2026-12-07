@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { nanoid } from 'nanoid'
 import { useMainStore, useSlidesStore, useSnapshotStore } from '@/store'
-import type { Slide } from '@/types/slides'
+import type { Slide, SlideBackground } from '@/types/slides'
 import { copyText, readClipboard } from '@/utils/clipboard'
 import { encrypt } from '@/utils/crypto'
 import { createElementIdMap, remapLineConnections } from '@/utils/element'
@@ -75,15 +75,27 @@ export default () => {
     }).catch(err => message.warning(err))
   }
 
+  const hasValidBackground = (bg?: SlideBackground): bg is SlideBackground => {
+    if (!bg) return false
+    if (bg.type === 'solid') return Boolean(bg.color)
+    if (bg.type === 'gradient') return Boolean(bg.gradient?.colors?.length)
+    if (bg.type === 'image') return Boolean(bg.image?.src)
+    return false
+  }
+
   // 创建一页空白页并添加到下一页
   const createSlide = () => {
+    const inheritedBg = currentSlide.value?.background
+    const background: SlideBackground = hasValidBackground(inheritedBg)
+      ? JSON.parse(JSON.stringify(inheritedBg))
+      : {
+        type: 'solid',
+        color: theme.value.backgroundColor,
+      }
     const emptySlide: Slide = {
       id: nanoid(10),
       elements: [],
-      background: {
-        type: 'solid',
-        color: theme.value.backgroundColor,
-      },
+      background,
     }
     mainStore.setActiveElementIdList([])
     slidesStore.addSlide(emptySlide)
@@ -92,15 +104,16 @@ export default () => {
 
   // 根据模板创建新页面
   const createSlideByTemplate = (slide: Slide) => {
-    const { groupIdMap, elIdMap } = createElementIdMap(slide.elements)
+    const clonedSlide: Slide = JSON.parse(JSON.stringify(slide))
+    const { groupIdMap, elIdMap } = createElementIdMap(clonedSlide.elements)
 
-    for (const element of slide.elements) {
+    for (const element of clonedSlide.elements) {
       remapLineConnections(element, elIdMap)
       element.id = elIdMap[element.id]
       if (element.groupId) element.groupId = groupIdMap[element.groupId]
     }
     const newSlide = {
-      ...slide,
+      ...clonedSlide,
       id: nanoid(10),
     }
     mainStore.setActiveElementIdList([])
