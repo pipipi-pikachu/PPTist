@@ -110,24 +110,6 @@ export default () => {
     return minFontSize
   }
   
-  const getFontInfo = (htmlString: string) => {
-    const fontSizeRegex = /font-size:\s*(\d+(?:\.\d+)?)\s*px/i
-    const fontFamilyRegex = /font-family:\s*['"]?([^'";]+)['"]?\s*(?=;|>|$)/i
-  
-    const defaultInfo = {
-      fontSize: 16,
-      fontFamily: 'Microsoft Yahei',
-    }
-  
-    const fontSizeMatch = htmlString.match(fontSizeRegex)
-    const fontFamilyMatch = htmlString.match(fontFamilyRegex)
-  
-    return {
-      fontSize: fontSizeMatch ? (+fontSizeMatch[1].trim()) : defaultInfo.fontSize,
-      fontFamily: fontFamilyMatch ? fontFamilyMatch[1].trim() : defaultInfo.fontFamily,
-    }
-  }
-  
   const getNewTextElement = ({
     el,
     text,
@@ -147,23 +129,25 @@ export default () => {
     const lineHeight = el.type === 'text' ? (el.lineHeight || 1.5) : 1.2
     let content = el.type === 'text' ? el.content : el.text!.content
   
-    const fontInfo = getFontInfo(content)
+    const doc = new DOMParser().parseFromString(content, 'text/html')
+    const treeWalker = document.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
+    const firstTextNode = treeWalker.nextNode()
+    // 按将被替换的文字取样式：局部字号优先于段落字号。
+    let fontSize = '', fontFamily = ''
+    for (let node = firstTextNode?.parentElement; node; node = node.parentElement) {
+      fontSize ||= node.style.fontSize
+      fontFamily ||= node.style.fontFamily
+    }
     const size = getAdaptedFontsize({
       text: longestText || text,
-      fontSize: fontInfo.fontSize,
-      fontFamily: fontInfo.fontFamily,
+      fontSize: parseFloat(fontSize) || 16,
+      fontFamily: fontFamily || 'Microsoft Yahei',
       width,
       height,
       lineHeight,
       maxLine,
     })
-  
-    const parser = new DOMParser()
-    const doc = parser.parseFromString(content, 'text/html')
-  
-    const treeWalker = document.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
-  
-    const firstTextNode = treeWalker.nextNode()
+
     if (firstTextNode) {
       if (digitPadding && firstTextNode.textContent && firstTextNode.textContent.length === 2 && text.length === 1) {
         firstTextNode.textContent = '0' + text

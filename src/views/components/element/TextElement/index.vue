@@ -44,6 +44,7 @@
         />
         <ProsemirrorEditor
           class="text"
+          paragraphFontsize
           :elementId="elementInfo.id"
           :defaultColor="elementInfo.defaultColor"
           :defaultFontName="elementInfo.defaultFontName"

@@ -98,8 +98,9 @@ const listItem: NodeSpec = {
   group: 'block',
 }
 
-const paragraph: NodeSpec = {
+const paragraph = (withFontsize = false): NodeSpec => ({
   attrs: {
+    ...(withFontsize && { fontsize: { default: '' } }),
     align: {
       default: '',
     },
@@ -116,7 +117,7 @@ const paragraph: NodeSpec = {
     {
       tag: 'p',
       getAttrs: dom => {
-        const { textAlign, textIndent } = (dom as HTMLElement).style
+        const { textAlign, textIndent, fontSize } = (dom as HTMLElement).style
 
         let align = (dom as HTMLElement).getAttribute('align') || textAlign || ''
         align = /(left|right|center|justify)/.test(align) ? align : ''
@@ -134,7 +135,12 @@ const paragraph: NodeSpec = {
 
         const indent = +((dom as HTMLElement).getAttribute('data-indent') || 0)
       
-        return { align, indent, textIndent: textIndentLevel }
+        return {
+          align,
+          indent,
+          textIndent: textIndentLevel,
+          ...(withFontsize && { fontsize: fontSize })
+        }
       }
     },
     {
@@ -147,8 +153,9 @@ const paragraph: NodeSpec = {
     },
   ],
   toDOM: (node: Node) => {
-    const { align, indent, textIndent } = node.attrs
+    const { align, indent, textIndent, fontsize } = node.attrs
     let style = ''
+    if (fontsize) style += `font-size: ${fontsize};`
     if (align && align !== 'left') style += `text-align: ${align};`
     if (textIndent) style += `text-indent: ${textIndent}em;`
 
@@ -157,7 +164,9 @@ const paragraph: NodeSpec = {
 
     return ['p', attr, 0]
   },
-}
+})
+
+export const textBoxParagraph = paragraph(true)
 
 const {
   doc,
@@ -167,7 +176,7 @@ const {
 
 export default {
   doc,
-  paragraph,
+  paragraph: paragraph(),
   blockquote,
   text,
   'ordered_list': orderedList,

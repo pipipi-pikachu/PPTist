@@ -1,3 +1,25 @@
+export const MIN_FONT_SIZE = 8
+
+// 16px 是分界档：向下 1px、向上 2px，从两侧接近时不跨过它。
+const FONT_SIZE_STEP_THRESHOLD = 16
+export const stepFontSize = (current: number, increase: boolean) => {
+  if (current < MIN_FONT_SIZE) return MIN_FONT_SIZE
+  if (increase) {
+    if (current < FONT_SIZE_STEP_THRESHOLD) return Math.min(current + 1, FONT_SIZE_STEP_THRESHOLD)
+    return current + 2
+  }
+  if (current > FONT_SIZE_STEP_THRESHOLD) return Math.max(current - 2, FONT_SIZE_STEP_THRESHOLD)
+  return Math.max(current - 1, MIN_FONT_SIZE)
+}
+
+const fontSizes = [
+  MIN_FONT_SIZE, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32,
+  36, 40, 44, 48, 54, 60, 66, 72, 76, 80, 88, 96, 104, 112, 120,
+]
+const fontSizeOption = (size: number) => ({ label: `${size}px`, value: `${size}px` })
+export const FONT_SIZE_OPTIONS = fontSizes.map(fontSizeOption)
+export const TABLE_FONT_SIZE_OPTIONS = fontSizes.filter(size => size <= 32).map(fontSizeOption)
+
 export const FONTS = [
   { label: '默认字体', value: '' },
   { label: '思源黑体', value: 'SourceHanSans' },

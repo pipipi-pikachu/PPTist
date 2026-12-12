@@ -101,15 +101,15 @@
 支持的样式：
 
 - `span`：`color`、`background-color`、`font-size`、`font-family`
-- `p`：`text-align`
+- `p`：`text-align`；文本框和形状内文本均支持 `font-size` 作为段落基础字号，局部文字可用 `span` 覆盖
 - `ul/ol`：`font-size`、`color`
 
 富文本示例：
 
-**单段居中标题**
+**普通文本框中的单段居中标题**
 
 ```html
-<p style="text-align:center;"><span style="font-size:32px;color:#0F172A;">年度经营复盘</span></p>
+<p style="text-align:center;font-size:32px;"><span style="color:#0F172A;">年度经营复盘</span></p>
 ```
 
 **多段正文**

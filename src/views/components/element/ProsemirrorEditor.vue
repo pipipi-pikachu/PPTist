@@ -21,10 +21,12 @@ import { alignmentCommand } from '@/utils/prosemirror/commands/setTextAlign'
 import { indentCommand, textIndentCommand } from '@/utils/prosemirror/commands/setTextIndent'
 import { toggleList } from '@/utils/prosemirror/commands/toggleList'
 import { setListStyle } from '@/utils/prosemirror/commands/setListStyle'
+import { setFontsize } from '@/utils/prosemirror/commands/setFontsize'
 import { replaceText } from '@/utils/prosemirror/commands/replaceText'
 import type { TextFormatPainterKeys } from '@/types/edit'
 import message from '@/utils/message'
 import { KEYS } from '@/configs/hotkey'
+import { stepFontSize } from '@/configs/font'
 
 const props = withDefaults(defineProps<{
   elementId: string
@@ -33,6 +35,7 @@ const props = withDefaults(defineProps<{
   value: string
   editable?: boolean
   autoFocus?: boolean
+  paragraphFontsize?: boolean
 }>(), {
   editable: false,
   autoFocus: false,
@@ -103,7 +106,7 @@ watch(textContent, () => {
   if (editorView.hasFocus()) return
 
   const { doc, tr } = editorView.state
-  editorView.dispatch(tr.replaceRangeWith(0, doc.content.size, createDocument(textContent.value)))
+  editorView.dispatch(tr.replaceRangeWith(0, doc.content.size, createDocument(textContent.value, editorView.state.schema)))
 })
 
 // 打开/关闭编辑器的编辑模式
@@ -133,28 +136,16 @@ const execCommand = ({ target, action }: RichTextCommand) => {
         message.warning('字体需要等待加载下载后生效，请稍等')
       }
     }
-    else if (item.command === 'fontsize' && item.value) {
-      const mark = editorView.state.schema.marks.fontsize.create({ fontsize: item.value })
+    else if (item.command === 'fontsize' || item.command === 'fontsize-add' || item.command === 'fontsize-reduce') {
+      if (item.command === 'fontsize' && !item.value) continue
       autoSelectAll(editorView)
-      addMark(editorView, mark)
-      setListStyle(editorView, { key: 'fontsize', value: item.value })
-    }
-    else if (item.command === 'fontsize-add') {
-      const step = item.value ? +item.value : 2
-      autoSelectAll(editorView)
-      const fontsize = getFontsize(editorView) + step + 'px'
-      const mark = editorView.state.schema.marks.fontsize.create({ fontsize })
-      addMark(editorView, mark)
+      let fontsize = item.value || ''
+      if (item.command !== 'fontsize') {
+        const current = parseFloat(getFontsize(editorView))
+        fontsize = stepFontSize(current, item.command === 'fontsize-add') + 'px'
+      }
+      editorView.dispatch(setFontsize(editorView.state.tr, fontsize))
       setListStyle(editorView, { key: 'fontsize', value: fontsize })
-    }
-    else if (item.command === 'fontsize-reduce') {
-      const step = item.value ? +item.value : 2
-      autoSelectAll(editorView)
-      let fontsize = getFontsize(editorView) - step
-      if (fontsize < 12) fontsize = 12
-      const mark = editorView.state.schema.marks.fontsize.create({ fontsize: fontsize + 'px' })
-      addMark(editorView, mark)
-      setListStyle(editorView, { key: 'fontsize', value: fontsize + 'px' })
     }
     else if (item.command === 'color' && item.value) {
       const mark = editorView.state.schema.marks.forecolor.create({ color: item.value })
@@ -227,7 +218,7 @@ const execCommand = ({ target, action }: RichTextCommand) => {
     else if (item.command === 'clear') {
       autoSelectAll(editorView)
       const { $from, $to } = editorView.state.selection
-      editorView.dispatch(editorView.state.tr.removeMark($from.pos, $to.pos))
+      editorView.dispatch(setFontsize(editorView.state.tr.removeMark($from.pos, $to.pos), ''))
       setListStyle(editorView, [
         { key: 'fontsize', value: '' },
         { key: 'color', value: '' },
@@ -296,7 +287,7 @@ onMounted(() => {
       mouseup: handleMouseup,
     },
     editable: () => props.editable,
-  })
+  }, { paragraphFontsize: props.paragraphFontsize })
   if (props.autoFocus) editorView.focus()
 })
 onUnmounted(() => {

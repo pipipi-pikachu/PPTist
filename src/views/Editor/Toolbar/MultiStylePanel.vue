@@ -72,9 +72,7 @@
         searchLabel="搜索字号"
         autofocus
         @update:value="value => updateFontStyle('fontsize', value as string)"
-        :options="fontSizeOptions.map(item => ({
-          label: item, value: item
-        }))"
+        :options="FONT_SIZE_OPTIONS"
       >
         <template #icon>
           <i-icon-park-outline:add-text />
@@ -108,14 +106,14 @@
         class="font-size-btn"
         style="width: 20%;"
         v-tooltip="'增大字号'"
-        @click="updateFontStyle('fontsize-add', '2')"
+        @click="updateFontStyle('fontsize-add')"
       ><i-icon-park-outline:font-size />+</Button>
       <Button
         last
         class="font-size-btn"
         style="width: 20%;"
         v-tooltip="'减小字号'"
-        @click="updateFontStyle('fontsize-reduce', '2')"
+        @click="updateFontStyle('fontsize-reduce')"
       ><i-icon-park-outline:font-size />-</Button>
     </ButtonGroup>
     <RadioGroup 
@@ -138,7 +136,7 @@ import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { LineStyleType, PPTElement, PPTElementOutline, TableCell } from '@/types/slides'
 import emitter, { EmitterEvents } from '@/utils/emitter'
-import { FONTS } from '@/configs/font'
+import { FONTS, FONT_SIZE_OPTIONS } from '@/configs/font'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import { updateTableCellTextAttrs } from '@/utils/table'
 
@@ -168,11 +166,6 @@ const updateElement = (id: string, props: Partial<PPTElement>) => {
 }
 
 const lineStyleOptions = ref<LineStyleType[]>(['solid', 'dashed', 'dotted'])
-const fontSizeOptions = [
-  '12px', '14px', '16px', '18px', '20px', '22px', '24px', '28px', '32px',
-  '36px', '40px', '44px', '48px', '54px', '60px', '66px', '72px', '76px',
-  '80px', '88px', '96px', '104px', '112px', '120px',
-]
 
 const fill = ref('#fff')
 const outline = ref<PPTElementOutline>({
@@ -228,12 +221,12 @@ const updateOutline = (outlineProps: Partial<PPTElementOutline>) => {
 }
 
 // 修改文字样式
-const updateFontStyle = (command: string, value: string) => {
+const updateFontStyle = (command: string, value?: string) => {
   for (const el of activeElementList.value) {
     if (el.type === 'text' || (el.type === 'shape' && el.text?.content)) {
       emitter.emit(EmitterEvents.RICH_TEXT_COMMAND, { target: el.id, action: { command, value } })
     }
-    if (el.type === 'table') {
+    if (el.type === 'table' && value !== undefined) {
       const data: TableCell[][] = JSON.parse(JSON.stringify(el.data))
       for (let i = 0; i < data.length; i++) {
         for (let j = 0; j < data[i].length; j++) {

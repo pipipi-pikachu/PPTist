@@ -79,6 +79,7 @@
           <ProsemirrorEditor
             ref="prosemirrorEditorRef"
             v-if="editable || text.content"
+            paragraphFontsize
             :elementId="elementInfo.id"
             :defaultColor="text.defaultColor"
             :defaultFontName="text.defaultFontName"

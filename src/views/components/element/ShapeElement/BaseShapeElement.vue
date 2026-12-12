@@ -148,6 +148,10 @@ const inset = computed(() => text.value.inset || [10, 10, 10, 10])
   word-break: break-word;
   @include absolute-0();
 
+  :deep(p:empty) {
+    min-block-size: 1lh;
+  }
+
   &.top {
     justify-content: flex-start;
   }

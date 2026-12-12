@@ -91,6 +91,10 @@ const fixedContentJustify = computed<CSSProperties['justifyContent']>(() => {
   .text {
     position: relative;
 
+    :deep(p:empty) {
+      min-block-size: 1lh;
+    }
+
     &.thumbnail {
       pointer-events: none;
     }

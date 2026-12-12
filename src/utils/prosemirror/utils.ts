@@ -1,5 +1,5 @@
 import type { Node, NodeType, ResolvedPos, Mark, MarkType, Schema } from 'prosemirror-model'
-import type { EditorState, Selection } from 'prosemirror-state'
+import { type EditorState, Selection } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 import { selectAll } from 'prosemirror-commands'
 
@@ -204,7 +204,7 @@ export const getTextAttrs = (view: EditorView, attrs: Partial<DefaultAttrs> = {}
   const isCode = isActiveMark(marks, 'code')
   const color = getAttrValue(marks, 'forecolor', 'color') || defaultAttrs.color
   const backcolor = getAttrValue(marks, 'backcolor', 'backcolor') || defaultAttrs.backcolor
-  const fontsize = getAttrValue(marks, 'fontsize', 'fontsize') || defaultAttrs.fontsize
+  const fontsize = getFontsize(view, defaultAttrs.fontsize)
   const fontname = getAttrValue(marks, 'fontname', 'fontname') || defaultAttrs.fontname
   const link = getAttrValue(marks, 'link', 'href') || ''
   const align = (getAttrValueInSelection(view, 'align') || defaultAttrs.align) as Align
@@ -234,10 +234,20 @@ export const getTextAttrs = (view: EditorView, attrs: Partial<DefaultAttrs> = {}
 
 export type TextAttrs = ReturnType<typeof getTextAttrs>
 
-export const getFontsize = (view: EditorView) => {
-  const marks = getMarkAttrs(view)
-  const fontsize = getAttrValue(marks, 'fontsize', 'fontsize') || _defaultAttrs.fontsize
-  return parseInt(fontsize)
+export const getFontsize = (view: EditorView, fallback = _defaultAttrs.fontsize): string => {
+  const { selection, storedMarks } = view.state
+  if (!view.state.schema.nodes.paragraph.spec.attrs?.fontsize) {
+    return getAttrValue(getMarkAttrs(view), 'fontsize', 'fontsize') || fallback
+  }
+  // 全选时 $from 指向 doc，先找到选区开头的文本段落。
+  const $pos = selection.$from.parent.isTextblock ? selection.$from : Selection.near(selection.$from).$from
+  const marks = selection.empty ? storedMarks || $pos.marks() : $pos.nodeAfter?.marks || []
+  const override = getAttrValue(marks, 'fontsize', 'fontsize')
+  if (override) return override
+  for (let d = $pos.depth; d > 0; d--) {
+    if ($pos.node(d).attrs.fontsize) return $pos.node(d).attrs.fontsize
+  }
+  return fallback
 }
 
 export const defaultRichTextAttrs: TextAttrs = {

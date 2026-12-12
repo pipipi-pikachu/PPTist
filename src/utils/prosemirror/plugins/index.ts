@@ -10,6 +10,7 @@ import { buildInputRules } from './inputrules'
 import { placeholderPlugin } from './placeholder'
 
 export interface PluginOptions {
+  paragraphFontsize?: boolean
   placeholder?: string
 }
 
