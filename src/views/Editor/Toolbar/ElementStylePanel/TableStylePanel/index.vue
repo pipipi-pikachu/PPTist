@@ -106,6 +106,26 @@
 
     <Divider />
 
+    <div class="row">
+      <div style="width: 40%;">行间距：</div>
+      <Select
+        style="width: 60%;"
+        :value="cellAttrs.lineHeight"
+        :options="lineHeightOptions.map(item => ({
+          label: item + '倍', value: item
+        }))"
+        @update:value="value => updateTextAttrs({ lineHeight: value as number })"
+      >
+        <template #icon><i-icon-park-outline:row-height /></template>
+      </Select>
+    </div>
+
+    <Divider />
+
+    <div class="row">
+      <div style="width: 40%;">单元格内距：</div>
+      <NumberInput style="width: 60%;" :value="cellPadding" :min="0" :max="50" @update:value="updateCellPadding" />
+    </div>
     <ElementOutline :fixed="true" />
 
     <Divider />
@@ -213,6 +233,7 @@ import TextColorButton from '@/components/TextColorButton.vue'
 import CheckboxButton from '@/components/CheckboxButton.vue'
 import ColorPicker from '@/components/ColorPicker/index.vue'
 import Divider from '@/components/Divider.vue'
+import NumberInput from '@/components/NumberInput.vue'
 import Switch from '@/components/Switch.vue'
 import Checkbox from '@/components/Checkbox.vue'
 import Button from '@/components/Button.vue'
@@ -228,6 +249,8 @@ const slidesStore = useSlidesStore()
 const { handleElement, handleElementId, tableTextAttrs, selectedTableCells: selectedCells } = storeToRefs(useMainStore())
 const themeColor = computed(() => slidesStore.theme.themeColors[0])
 
+const lineHeightOptions = [0.9, 1.0, 1.15, 1.2, 1.4, 1.5, 1.8, 2.0, 2.5, 3.0]
+const cellPadding = computed(() => handleElement.value?.type === 'table' ? handleElement.value.cellPadding?.[0] ?? 5 : 5)
 const cellAttrs = computed(() => {
   const [row, col] = (selectedCells.value[0] || '0_0').split('_').map(Number)
   const style = handleElement.value?.type === 'table' ? handleElement.value.data[row]?.[col]?.style : undefined
@@ -235,6 +258,7 @@ const cellAttrs = computed(() => {
     backcolor: style?.backcolor || '',
     align: style?.align || 'left',
     vAlign: style?.vAlign || 'top',
+    lineHeight: style?.lineHeight ?? 1.5,
   }
 })
 
@@ -257,7 +281,7 @@ const updateElement = (props: Partial<PPTTableElement>) => {
 
 // 设置单元格内容文本样式
 const updateTextAttrs = (textAttrProp: Partial<TableCellStyle>) => {
-  if (!('backcolor' in textAttrProp || 'align' in textAttrProp || 'vAlign' in textAttrProp)) {
+  if (!('backcolor' in textAttrProp || 'align' in textAttrProp || 'vAlign' in textAttrProp || 'lineHeight' in textAttrProp)) {
     emitter.emit(EmitterEvents.TABLE_TEXT_COMMAND, { targetId: handleElementId.value, attrs: textAttrProp })
     return
   }
@@ -274,6 +298,10 @@ const updateTextAttrs = (textAttrProp: Partial<TableCellStyle>) => {
     }
   }
   updateElement({ data })
+}
+
+const updateCellPadding = (value: number) => {
+  if (value !== cellPadding.value) updateElement({ cellPadding: [value, value, value, value] })
 }
 
 // 更新表格主题：主题色、标题行、汇总行、第一列、最后一列

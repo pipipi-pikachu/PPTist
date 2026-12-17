@@ -536,6 +536,8 @@ export interface PPTChartElement extends PPTBaseElement {
  * fontname?: 字体
  * 
  * align?: 对齐方式
+ *
+ * lineHeight?: 单元格文字行间距（倍），默认1.5
  */
 export interface TableCellStyle {
   bold?: boolean
@@ -546,6 +548,7 @@ export interface TableCellStyle {
   backcolor?: string
   fontsize?: string
   fontname?: string
+  lineHeight?: number
   align?: TextAlign
   vAlign?: TextAlignVertical
 }
@@ -613,6 +616,8 @@ export interface TableTheme {
  * cellMinHeight: 单元格最小高度
  *
  * rowHeights?: 各行最小高度
+ *
+ * cellPadding?: 全表统一的单元格内边距（上、右、下、左，单位 px），默认 [5, 5, 5, 5]
  * 
  * data: 表格数据
  */
@@ -622,6 +627,7 @@ export interface PPTTableElement extends PPTBaseElement {
   theme?: TableTheme
   colWidths: number[]
   cellMinHeight: number
+  cellPadding?: TextInset
   rowHeights?: number[]
   data: TableCell[][]
 }

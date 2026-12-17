@@ -16,6 +16,7 @@
           :data="elementInfo.data"
           :width="elementInfo.width"
           :cellMinHeight="elementInfo.cellMinHeight"
+          :cellPadding="elementInfo.cellPadding"
           :rowHeights="elementInfo.rowHeights"
           :colWidths="elementInfo.colWidths"
           :outline="elementInfo.outline"

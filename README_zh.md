@@ -58,7 +58,7 @@ npm run dev
 - 历史记录（撤销、重做）
 - 快捷键
 - 右键菜单
-- 导入：PPTX（综合还原度约85%+）、JSON、特有 pptist 文件
+- 导入：PPTX（综合还原度约90%+）、JSON、特有 pptist 文件
 - 导出：PPTX（综合还原度约95%+）、JSON、图片、PDF（打印）、特有 pptist 文件
 - 模板式AI生成PPT
 ### 幻灯片页面编辑

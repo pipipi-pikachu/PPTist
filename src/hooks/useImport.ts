@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { parse, type Shape, type BaseElement, type Chart, type ChartItem, type Element, type ScatterSeries } from 'pptxtojson'
+import { parse, type Shape, type BaseElement, type Chart, type ChartItem, type Element, type ScatterSeries, type Table } from 'pptxtojson'
 import { nanoid } from 'nanoid'
 import tinycolor from 'tinycolor2'
 import { SVGPathData } from 'svg-pathdata'
@@ -19,6 +19,7 @@ import type {
   Slide,
   TableCellStyle,
   TableCell,
+  TextInset,
   ChartType,
   SlideBackground,
   PPTShapeElement,
@@ -447,6 +448,44 @@ const getParagraphMetrics = (html: string, ratio: number) => {
     lineHeight,
     margin: margin ? +(margin * ratio).toFixed(1) : null,
   }
+}
+
+const getImportedCellLineHeight = (container: HTMLElement) => {
+  let total = 0, count = 0
+  for (const p of container.querySelectorAll('p')) {
+    const raw = p.style.lineHeight
+    let value = Number(raw)
+    if (raw.endsWith('pt')) {
+      let maxFontSize = 0
+      for (const el of [p, ...p.querySelectorAll<HTMLElement>('[style]')]) {
+        if (el.style.fontSize.endsWith('pt')) maxFontSize = Math.max(maxFontSize, parseFloat(el.style.fontSize))
+      }
+      value = parseFloat(raw) / maxFontSize
+    }
+    if (!Number.isFinite(value) || value <= 0) continue
+    total += value
+    count++
+  }
+  return count ? +(total / count).toFixed(4) : undefined
+}
+
+const getImportedTablePadding = (cells: Table['data'][number], ratio: number) => {
+  const padding: TextInset = [0, 0, 0, 0]
+  let hasMargin = false
+  const toPx = (value?: number) => {
+    if (value === undefined || !Number.isFinite(value) || value < 0) return 5
+    hasMargin = true
+    return value * ratio
+  }
+  for (const cell of cells) {
+    const { t, r, b, l } = cell.margins || {}
+    padding[0] += toPx(t)
+    padding[1] += toPx(r)
+    padding[2] += toPx(b)
+    padding[3] += toPx(l)
+  }
+  if (!hasMargin) return undefined
+  return padding.map(value => +(value / cells.length).toFixed(3)) as TextInset
 }
 
 export default () => {
@@ -992,6 +1031,9 @@ export default () => {
                 flipH: el.isFlipH,
                 flipV: el.isFlipV,
               }
+              if (el.opacity !== undefined) {
+                element.filters = { opacity: `${+(el.opacity * 100).toFixed(3)}%` }
+              }
               if (el.borderWidth) {
                 element.outline = {
                   color: el.borderColor,
@@ -1252,6 +1294,7 @@ export default () => {
                 color: theme.value.fontColor,
               }
               const data: TableCell[][] = []
+              const cellsWithText: Table['data'][number] = []
               for (let i = 0; i < row; i++) {
                 const rowCells: TableCell[] = []
                 for (let j = 0; j < col; j++) {
@@ -1259,8 +1302,10 @@ export default () => {
 
                   let textDiv: HTMLDivElement | null = document.createElement('div')
                   textDiv.innerHTML = cellData.text
+                  if (!cellData.hMerge && !cellData.vMerge && textDiv.textContent?.trim()) cellsWithText.push(cellData)
                   const p = textDiv.querySelector('p')
                   const align = p?.style.textAlign || 'left'
+                  const lineHeight = getImportedCellLineHeight(textDiv)
 
                   const span = textDiv.querySelector('span')
                   const fontsize = span?.style.fontSize ? (parseInt(span?.style.fontSize) * ratio).toFixed(1) + 'px' : ''
@@ -1287,6 +1332,7 @@ export default () => {
                       align: ['left', 'right', 'center'].includes(align) ? (align as 'left' | 'right' | 'center') : 'left',
                       fontsize,
                       fontname,
+                      lineHeight,
                       color,
                       bold,
                       em,
@@ -1302,9 +1348,15 @@ export default () => {
   
               const allWidth = el.colWidths.reduce((a, b) => a + b, 0)
               const colWidths: number[] = el.colWidths.map(item => item / allWidth)
-              const cellMinHeight = el.rowHeights[0] ? el.rowHeights[0] * ratio : 36
-              const rowHeights = el.rowHeights.slice(0, row).map(height => Math.max(height * ratio, cellMinHeight))
+              const defaultRowHeight = 36
+              const rowHeights = data.map((_, rowIndex) => {
+                const height = (el.rowHeights?.[rowIndex] ?? 0) * ratio
+                return Number.isFinite(height) && height > 0 ? height : defaultRowHeight
+              })
+              const cellMinHeight = rowHeights.reduce((min, height) => Math.min(min, height), defaultRowHeight)
 
+              // 优先取有文字的可见格，避免空白占位格稀释内距；全空表则使用所有可见格。
+              const paddingCells = cellsWithText.length ? cellsWithText : el.data.flat().filter(cell => !cell.hMerge && !cell.vMerge)
               const isVisibleBorder = (b?: { borderColor?: string; borderWidth?: number }) => {
                 if (!b || !b.borderWidth) return false
                 const c = b.borderColor || ''
@@ -1343,6 +1395,7 @@ export default () => {
                 rotate: 0,
                 data,
                 rowHeights,
+                cellPadding: getImportedTablePadding(paddingCells, ratio),
                 outline: {
                   width: +(borderWidth * ratio).toFixed(2),
                   style: borderStyle,

@@ -6,7 +6,7 @@ import tinycolor from 'tinycolor2'
 import { toPng, toJpeg } from 'html-to-image'
 import { useSlidesStore } from '@/store'
 import { CLIPPATHS, ClipPathTypes } from '@/configs/imageClip'
-import type { PPTElementOutline, PPTElementShadow, PPTElementLink, Slide } from '@/types/slides'
+import type { PPTElementOutline, PPTElementShadow, PPTElementLink, Slide, TextInset } from '@/types/slides'
 import { getElementRange, getLineElementPath, getTableSubThemeColor } from '@/utils/element'
 import { type AST, toAST } from '@/utils/htmlParser'
 import { type SvgPoints, toPoints } from '@/utils/svgPathParser'
@@ -167,6 +167,12 @@ export default () => {
 
   type FormatColor = ReturnType<typeof formatColor>
 
+  const formatFontFace = (family: string) => {
+    const quoted = family.trim().match(/^"((?:\\.|[^"\\])*)"|^'((?:\\.|[^'\\])*)'/)
+    const name = quoted ? (quoted[1] ?? quoted[2]).replace(/\\(["'\\])/g, '$1') : family.split(',')[0].trim()
+    return name.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  }
+
   // 将HTML字符串格式化为pptxgenjs所需的格式
   // 核心思路：将HTML字符串按样式分片平铺，每个片段需要继承祖先元素的样式信息，遇到块级元素需要换行
   const formatHTML = (html: string) => {
@@ -214,6 +220,12 @@ export default () => {
                 }
                 else if (hasGradient && (key === 'background-clip' || key === '-webkit-background-clip' || (key === 'color' && value === 'transparent'))) {
                   continue
+                }
+                else if (key === 'font-family') {
+                  const template = document.createElement('template')
+                  template.innerHTML = `<span style="${styleAttr.value.replace(/"/g, '&quot;')}"></span>`
+                  const family = (template.content.firstElementChild as HTMLElement).style.fontFamily
+                  if (family) styleObj[key] = family
                 }
                 else styleObj[key] = value
               }
@@ -300,7 +312,7 @@ export default () => {
           if (styleObj['text-align']) options.align = styleObj['text-align'] as pptxgen.HAlign
           if (styleObj['font-weight']) options.bold = styleObj['font-weight'] === 'bold'
           if (styleObj['font-style']) options.italic = styleObj['font-style'] === 'italic'
-          if (styleObj['font-family']) options.fontFace = styleObj['font-family']
+          if (styleObj['font-family']) options.fontFace = formatFontFace(styleObj['font-family'])
           if (styleObj['href']) options.hyperlink = { url: styleObj['href'] }
 
           if (bulletFlag && styleObj['list-type'] === 'ol') {
@@ -561,11 +573,11 @@ export default () => {
             valign: el.vAlign || 'top',
             margin: [inset[3], inset[1], inset[2], inset[0]].map(item => item / ratioPx2Pt.value) as [number, number, number, number],
             paraSpaceBefore: 5 / ratioPx2Pt.value,
-            lineSpacingMultiple: 1.5 / 1.25,
+            lineSpacingMultiple: 1.5 / 1.15,
           }
           if (el.rotate) options.rotate = el.rotate
           if (el.wordSpace) options.charSpacing = el.wordSpace / ratioPx2Pt.value
-          if (el.lineHeight) options.lineSpacingMultiple = el.lineHeight / 1.25
+          if (el.lineHeight) options.lineSpacingMultiple = el.lineHeight / 1.15
           if (el.fill) {
             const c = formatColor(el.fill)
             const opacity = el.opacity === undefined ? 1 : el.opacity
@@ -928,7 +940,7 @@ export default () => {
                 underline: { style: 'none' },
                 align: cell.style?.align || 'left',
                 valign: cell.style?.vAlign || 'top',
-                fontFace: cell.style?.fontname || '微软雅黑',
+                fontFace: formatFontFace(cell.style?.fontname || '微软雅黑'),
                 fontSize: (cell.style?.fontsize ? parseInt(cell.style?.fontsize) : 14) / ratioPx2Pt.value,
               }
               let fillColor: FormatColor | null = null
@@ -955,6 +967,9 @@ export default () => {
 
               if (!hiddenCells.includes(`${i}_${j}`)) {
                 const text = formatHTML(serializeTableText(parseTableText(displayData[i][j].text)).replace(/<p><\/p>/g, '<p><br></p>'))
+                const lineSpacingMultiple = (cell.style?.lineHeight ?? 1.5) / 1.15
+                if (!text.length) text.push({ text: '' })
+                for (const run of text) run.options = { ...run.options, lineSpacingMultiple }
                 _row.push({
                   text: text.length ? text : '',
                   options: cellOptions,
@@ -964,7 +979,11 @@ export default () => {
             if (_row.length) tableData.push(_row)
           }
 
+          const padding = el.cellPadding || [5, 5, 5, 5]
+          // pptxgenjs 3.x 根据上边距判定整组单位：不足 1 时用英寸，否则用磅。
+          const marginRatio = padding[0] >= ratioPx2Inch.value ? ratioPx2Pt.value : ratioPx2Inch.value
           const options: pptxgen.TableProps = {
+            margin: padding.map(value => value / marginRatio) as TextInset,
             x: el.left / ratioPx2Inch.value,
             y: el.top / ratioPx2Inch.value,
             w: el.width / ratioPx2Inch.value,

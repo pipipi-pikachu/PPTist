@@ -67,7 +67,7 @@
               ref="cellEditorRef"
               class="cell-text" 
               :class="{ 'active': activedCell === `${rowIndex}_${colIndex}` }"
-              :style="getTextStyle(getRowHeight(rowIndex), cell.style)"
+              :style="getTextStyle(getRowHeight(rowIndex), cell.style, cellPadding)"
               :value="cell.text"
               :cellStyle="cell.style"
               :cachedState="cellEditorStates.get(cell.id)?.state"
@@ -76,7 +76,7 @@
               @insertExcelData="value => insertExcelData(value, rowIndex, colIndex)"
               @changeTextAttrs="attrs => syncTextAttrs(attrs)"
             />
-            <div v-else class="cell-text cell-text-static" :style="getTextStyle(getRowHeight(rowIndex), cell.style)">
+            <div v-else class="cell-text cell-text-static" :style="getTextStyle(getRowHeight(rowIndex), cell.style, cellPadding)">
               <div class="cell-text-content" v-html="displayData[rowIndex][colIndex].text" />
             </div>
           </td>
@@ -94,7 +94,7 @@ import { EditorState } from 'prosemirror-state'
 import { closeHistory } from 'prosemirror-history'
 import { nanoid } from 'nanoid'
 import { useMainStore, useSlidesStore } from '@/store'
-import type { PPTElementOutline, TableCell, TableTheme } from '@/types/slides'
+import type { PPTElementOutline, TableCell, TableTheme, TextInset } from '@/types/slides'
 import type { ContextmenuItem } from '@/components/Contextmenu/types'
 import { KEYS } from '@/configs/hotkey'
 import emitter, { EmitterEvents, type TableCommand, type TableTextCommand } from '@/utils/emitter'
@@ -110,6 +110,7 @@ const props = withDefaults(defineProps<{
   data: TableCell[][]
   width: number
   cellMinHeight: number
+  cellPadding?: TextInset
   rowHeights?: number[]
   colWidths: number[]
   outline: PPTElementOutline
@@ -1116,8 +1117,6 @@ table {
   }
 
   .cell-text {
-    padding: 5px;
-    line-height: 1.5;
     user-select: none;
     display: flex;
     flex-direction: column;

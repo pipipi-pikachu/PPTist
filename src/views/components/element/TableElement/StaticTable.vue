@@ -27,7 +27,7 @@
             :colspan="cell.colspan"
             v-show="!hideCells.includes(`${rowIndex}_${colIndex}`)"
           >
-            <div class="cell-text" :style="getTextStyle(getRowHeight(rowIndex), cell.style)">
+            <div class="cell-text" :style="getTextStyle(getRowHeight(rowIndex), cell.style, cellPadding)">
               <div class="cell-text-content" v-html="cell.text" />
             </div>
           </td>
@@ -39,7 +39,7 @@
 
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue'
-import type { PPTElementOutline, TableCell, TableTheme } from '@/types/slides'
+import type { PPTElementOutline, TableCell, TableTheme, TextInset } from '@/types/slides'
 import { getHiddenTableCells, getTableDisplayData } from '@/utils/table'
 import useTableStyle, { getCellStyle, getTextStyle, getTableRowHeight } from './useTableStyle'
 
@@ -47,6 +47,7 @@ const props = withDefaults(defineProps<{
   data: TableCell[][]
   width: number
   cellMinHeight: number
+  cellPadding?: TextInset
   rowHeights?: number[]
   colWidths: number[]
   outline: PPTElementOutline
@@ -135,8 +136,6 @@ table {
 
   .cell-text {
     white-space: pre-wrap;
-    padding: 5px;
-    line-height: 1.5;
     display: flex;
     flex-direction: column;
     align-items: stretch;
