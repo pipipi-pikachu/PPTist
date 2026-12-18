@@ -45,7 +45,11 @@ export default () => {
     }
 
     if (!isFile && dataTransferFirstItem && dataTransferFirstItem.kind === 'file') {
-      if (!isFile && dataTransferFirstItem.type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') {
+      const pptxMimes = [
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/vnd.openxmlformats-officedocument.presentationml.slideshow',
+      ]
+      if (!isFile && pptxMimes.includes(dataTransferFirstItem.type)) {
         const pptxFile = dataTransferFirstItem.getAsFile()
         if (pptxFile) {
           importPPTXFile([pptxFile])
@@ -56,10 +60,14 @@ export default () => {
         const unknownFile = dataTransferFirstItem.getAsFile()
 
         if (unknownFile && unknownFile.name) {
-          const ext = unknownFile.name.split('.').pop() || ''
+          const ext = (unknownFile.name.split('.').pop() || '').toLowerCase()
 
           if (ext === 'pptist') {
             importSpecificFile([unknownFile])
+            isFile = true
+          }
+          else if (ext === 'pptx' || ext === 'ppsx') {
+            importPPTXFile([unknownFile])
             isFile = true
           }
         }
