@@ -12,16 +12,21 @@
       v-model:value="type" 
     />
 
-    <div class="content" :class="type" @mousedown.stop>
+    <div class="content" :class="type" @mousedown.stop @focusin="handlePanelFocus">
       <Input class="input" v-model:value="searchWord" placeholder="输入查找内容" @enter="searchNext()" ref="searchInpRef">
         <template #suffix>
           <span class="count">{{searchIndex + 1}}/{{searchResults.length}}</span>
           <Divider type="vertical" />
-          <span class="ignore-case"
+          <span class="search-option"
             :class="{ 'active': modifiers === 'g' }"
             v-tooltip="'忽略大小写'"
             @click="toggleModifiers()"
           >Aa</span>
+          <span class="search-option"
+            :class="{ 'active': regexMode }"
+            v-tooltip="'使用正则表达式'"
+            @click="regexMode = !regexMode"
+          >.*</span>
           <Divider type="vertical" />
           <span class="next-btn left" @click="searchPrev()" v-tooltip="'上一个'"><i-icon-park-outline:left /></span>
           <span class="next-btn right" @click="searchNext()" v-tooltip="'下一个'"><i-icon-park-outline:right /></span>
@@ -60,6 +65,7 @@ const {
   searchResults,
   searchIndex,
   modifiers,
+  regexMode,
   searchNext,
   searchPrev,
   replace,
@@ -72,6 +78,11 @@ const tabs: TabItem[] = [
   { key: 'search', label: '查找' },
   { key: 'replace', label: '替换' },
 ]
+
+const handlePanelFocus = () => {
+  mainStore.setThumbnailsFocus(false)
+  mainStore.setEditorareaFocus(false)
+}
 
 const close = () => {
   mainStore.setSearchPanelState(false)
@@ -106,10 +117,17 @@ watch(type, () => {
   margin-right: 8px;
   user-select: none;
 }
-.ignore-case {
+.search-option {
+  width: 16px;
+  flex-shrink: 0;
+  text-align: center;
   font-size: 12px;
   user-select: none;
   cursor: pointer;
+
+  & + .search-option {
+    margin-left: 5px;
+  }
 
   &.active {
     color: $themeColor;

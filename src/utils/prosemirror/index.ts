@@ -25,6 +25,7 @@ const textBoxSchema = new Schema({
 })
 
 const textBoxParser = new TextBoxContentParser(textBoxSchema, DOMParser.fromSchema(textBoxSchema).rules)
+export const parseTextBoxContent = (element: HTMLElement) => textBoxParser.parse(element)
 
 export const createDocument = (content: string, schema = defaultSchema) => {
   const htmlString = `<div>${content}</div>`

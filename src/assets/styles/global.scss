@@ -88,8 +88,13 @@ hr {
   overflow: visible;
 }
 
-mark.active {
+::highlight(pptist-search) {
+  background-color: #ff0;
+  color: #000;
+}
+::highlight(pptist-search-active) {
   background-color: #ff9632;
+  color: #000;
 }
 
 input,
