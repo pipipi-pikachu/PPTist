@@ -4,22 +4,36 @@
       <i-icon-park-outline:tailoring class="icon" />
       <span>裁剪</span>
     </button>
-    <FileInput @change="files => replaceImage(files)">
-      <button class="toolbar-btn">
-        <i-icon-park-outline:transform class="icon" />
-        <span>替换</span>
-      </button>
-    </FileInput>
+    <ButtonGroup passive>
+      <FileInput @change="files => replaceImage(files)">
+        <button class="toolbar-btn">
+          <i-icon-park-outline:transform class="icon" />
+          <span>替换</span>
+        </button>
+      </FileInput>
+      <Popover trigger="click" v-model:value="replaceMenuVisible">
+        <template #content>
+          <FileInput @change="files => { replaceImage(files, 'keepFrame'); replaceMenuVisible = false }">
+            <PopoverMenuItem>替换并保持尺寸</PopoverMenuItem>
+          </FileInput>
+        </template>
+        <button class="toolbar-btn arrow" aria-label="更多图片替换方式"><i-icon-park-outline:down /></button>
+      </Popover>
+    </ButtonGroup>
   </div>
 </template>
 
 <script lang="ts" setup>
+import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore } from '@/store'
 import type { PPTImageElement } from '@/types/slides'
 import useImageHandler from '@/hooks/useImageHandler'
 
+import ButtonGroup from '@/components/ButtonGroup.vue'
 import FileInput from '@/components/FileInput.vue'
+import Popover from '@/components/Popover.vue'
+import PopoverMenuItem from '@/components/PopoverMenuItem.vue'
 
 defineProps<{
   elementInfo: PPTImageElement
@@ -28,6 +42,7 @@ defineProps<{
 const mainStore = useMainStore()
 const { handleElementId } = storeToRefs(mainStore)
 const { replaceImage } = useImageHandler()
+const replaceMenuVisible = ref(false)
 
 const clipImage = () => {
   mainStore.setClipingImageElementId(handleElementId.value)
@@ -58,6 +73,10 @@ const clipImage = () => {
   border-radius: $borderRadius;
   cursor: pointer;
 
+  &.arrow {
+    min-width: 20px;
+    padding: 0 2px;
+  }
   &:hover {
     background-color: $lightGray;
   }

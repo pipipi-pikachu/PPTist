@@ -6,6 +6,7 @@ import { detachMovedLineConnections, hasLineConnectionChanges, resolveLineConnec
 interface RemovePropData {
   id: string
   propName: string | string[]
+  slideId?: string
 }
 
 interface UpdateElementData {
@@ -233,11 +234,13 @@ export const useSlidesStore = defineStore('slides', {
     },
   
     removeElementProps(data: RemovePropData) {
-      const { id, propName } = data
+      const { id, propName, slideId } = data
       const propsNames = typeof propName === 'string' ? [propName] : propName
-  
-      const slideIndex = this.slideIndex
+
+      const slideIndex = slideId ? this.slides.findIndex(item => item.id === slideId) : this.slideIndex
       const slide = this.slides[slideIndex]
+      if (!slide) return
+
       let connectionsChanged = false
       const elements = slide.elements.map(el => {
         if (el.id !== id) return el

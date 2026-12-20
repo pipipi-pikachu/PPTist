@@ -5,65 +5,65 @@ import type { PPTImageElement } from '@/types/slides'
 import { getImageDataURL, getImageSize } from '@/utils/image'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
+type ReplaceMode = 'fitHeight' | 'keepFrame'
+
 export default () => {
   const mainStore = useMainStore()
   const slidesStore = useSlidesStore()
   const { handleElement, handleElementId } = storeToRefs(mainStore)
+  const { slides, currentSlide } = storeToRefs(slidesStore)
 
   const handleImageElement = handleElement as Ref<PPTImageElement>
 
   const { addHistorySnapshot } = useHistorySnapshot()
 
-  const replaceImage = (files: FileList) => {
-    const imageFile = files[0]
-    const imageElement = handleImageElement.value
-    const imageElementId = handleElementId.value
-    if (!imageFile || !imageElement || imageElement.type !== 'image' || !imageElementId) return
+  const replaceImage = async (files: FileList, mode: ReplaceMode = 'fitHeight') => {
+    const file = files[0]
+    const target = handleImageElement.value
+    const id = handleElementId.value
+    if (!file || target?.type !== 'image' || !id) return
+    const slideId = currentSlide.value.id
 
-    getImageDataURL(imageFile).then(dataURL => {
-      const originWidth = imageElement.width
-      const originHeight = imageElement.height
-      const originLeft = imageElement.left
-      const originTop = imageElement.top
-      const centerX = originLeft + originWidth / 2
-      const centerY = originTop + originHeight / 2
+    const src = await getImageDataURL(file)
+    const { width, height } = await getImageSize(src)
+    const slide = slides.value.find(item => item.id === slideId)
+    const image = slide?.elements.find(item => item.id === id)
+    if (image?.type !== 'image' || width <= 0 || height <= 0) return
 
-      getImageSize(dataURL).then(({ width, height }) => {
-        const h = originHeight
-        const w = width * (originHeight / height)
-        const l = centerX - w / 2
-        const t = centerY - h / 2
-
-        const clip = imageElement.clip
-        if (clip && clip.shape !== 'rect') {
-          slidesStore.updateElement({
-            id: imageElementId,
-            props: {
-              src: dataURL,
-              width: w,
-              height: h,
-              left: l,
-              top: t,
-              clip: {
-                ...clip,
-                range: [[0, 0], [100, 100]],
-              },
-            },
-          })
+    let props: Partial<PPTImageElement>
+    if (mode === 'keepFrame') {
+      if (image.width <= 0 || image.height <= 0) return
+      // 用新图等比铺满当前可见框，超出的部分在两侧对称裁去。
+      const frameRatio = image.width / image.height
+      const imageRatio = width / height
+      const x = 50 * (1 - Math.min(1, frameRatio / imageRatio))
+      const y = 50 * (1 - Math.min(1, imageRatio / frameRatio))
+      props = {
+        src,
+        clip: {
+          shape: image.clip?.shape || 'rect',
+          range: [[x, y], [100 - x, 100 - y]],
         }
-        else {
-          slidesStore.removeElementProps({
-            id: imageElementId,
-            propName: 'clip',
-          })
-          slidesStore.updateElement({
-            id: imageElementId,
-            props: { src: dataURL, width: w, height: h, left: l, top: t },
-          })
+      }
+    }
+    else {
+      const w = width * (image.height / height)
+      props = {
+        src,
+        width: w,
+        left: image.left + (image.width - w) / 2,
+      }
+      if (image.clip && image.clip.shape !== 'rect') {
+        props.clip = {
+          ...image.clip,
+          range: [[0, 0], [100, 100]],
         }
-        addHistorySnapshot()
-      })
-    })
+      }
+      else slidesStore.removeElementProps({ id, slideId, propName: 'clip' })
+    }
+
+    slidesStore.updateElement({ id, slideId, props })
+    addHistorySnapshot()
   }
 
   return {

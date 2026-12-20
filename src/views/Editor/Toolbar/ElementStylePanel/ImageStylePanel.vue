@@ -60,9 +60,19 @@
     <ElementShadow />
     <Divider />
     
-    <FileInput @change="files => replaceImage(files)">
-      <Button class="full-width-btn"><i-icon-park-outline:transform /> 替换图片</Button>
-    </FileInput>
+    <ButtonGroup class="row" passive>
+      <FileInput style="flex: 1;" @change="files => replaceImage(files)">
+        <Button first style="width: 100%;"><i-icon-park-outline:transform /> 替换图片</Button>
+      </FileInput>
+      <Popover trigger="click" v-model:value="replaceMenuVisible" style="width: 32px;">
+        <template #content>
+          <FileInput @change="files => { replaceImage(files, 'keepFrame'); replaceMenuVisible = false }">
+            <PopoverMenuItem>替换并保持尺寸</PopoverMenuItem>
+          </FileInput>
+        </template>
+        <Button last class="popover-btn" aria-label="更多图片替换方式"><i-icon-park-outline:down /></Button>
+      </Popover>
+    </ButtonGroup>
     <Button class="full-width-btn" @click="resetImage()"><i-icon-park-outline:undo /> 重置样式</Button>
     <Button class="full-width-btn" @click="setBackgroundImage()"><i-icon-park-outline:theme /> 设为背景</Button>
   </div>
@@ -87,6 +97,7 @@ import Divider from '@/components/Divider.vue'
 import Button from '@/components/Button.vue'
 import ButtonGroup from '@/components/ButtonGroup.vue'
 import Popover from '@/components/Popover.vue'
+import PopoverMenuItem from '@/components/PopoverMenuItem.vue'
 import NumberInput from '@/components/NumberInput.vue'
 
 const shapeClipPathOptions = CLIPPATHS
@@ -131,6 +142,7 @@ const { currentSlide } = storeToRefs(slidesStore)
 const handleImageElement = handleElement as Ref<PPTImageElement>
 
 const clipPanelVisible = ref(false)
+const replaceMenuVisible = ref(false)
 
 const { addHistorySnapshot } = useHistorySnapshot()
 const { replaceImage } = useImageHandler()
