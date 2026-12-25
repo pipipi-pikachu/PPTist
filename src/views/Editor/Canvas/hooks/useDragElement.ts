@@ -13,7 +13,7 @@ export default (
 ) => {
   const mainStore = useMainStore()
   const slidesStore = useSlidesStore()
-  const { activeElementIdList, activeGroupElementId } = storeToRefs(mainStore)
+  const { activeElementIdList, activeGroupElementId, showGuideLines, guideLinePositions } = storeToRefs(mainStore)
   const { ctrlKeyState, shiftKeyState } = storeToRefs(useKeyboardStore())
   const { viewportRatio, viewportSize } = storeToRefs(slidesStore)
 
@@ -58,6 +58,14 @@ export default (
     // 其中线条和被旋转过的元素需要重新计算他们在画布中的中心点位置的范围
     let horizontalLines: AlignLine[] = []
     let verticalLines: AlignLine[] = []
+
+    // 手动参考线在同一方向有多个吸附候选时优先。
+    if (showGuideLines.value) {
+      for (const { axis, position } of guideLinePositions.value) {
+        if (axis === 'x') verticalLines.push({ value: position, range: [0, edgeHeight] })
+        else horizontalLines.push({ value: position, range: [0, edgeWidth] })
+      }
+    }
 
     for (const el of elementList.value) {
       if (el.type === 'line') continue

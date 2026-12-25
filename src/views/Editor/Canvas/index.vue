@@ -27,6 +27,7 @@
       }"
     >
       <div class="operates">
+        <GuideLines v-if="showGuideLines" :interactive="!spaceKeyState && !creatingElement && !creatingCustomShape && !clipingImageElementId" />
         <LineConnectionPoint
           v-if="lineConnectionPoint"
           :x="lineConnectionPoint.x * canvasScale"
@@ -146,6 +147,7 @@ import MouseSelection from './MouseSelection.vue'
 import ViewportBackground from './ViewportBackground.vue'
 import ElementFloatLayer from './ElementFloatLayer/index.vue'
 import AlignmentLine from './AlignmentLine.vue'
+import GuideLines from './GuideLines.vue'
 import LineConnectionPoint from './LineConnectionPoint.vue'
 import Ruler from './Ruler.vue'
 import ElementCreateSelection from './ElementCreateSelection.vue'
@@ -164,6 +166,8 @@ const {
   hiddenElementIdList,
   editorAreaFocus,
   gridLineSize,
+  showGuideLines,
+  clipingImageElementId,
   showRuler,
   showBubbleMenu,
   creatingElement,
@@ -321,38 +325,44 @@ const contextmenus = (): ContextmenuItem[] => {
       handler: selectAllElements,
     },
     {
+      text: '网格与参考线',
+      handler: () => mainStore.setGridLineSize(gridLineSize.value ? 0 : 50),
+      children: [
+        {
+          text: '无网格',
+          subText: gridLineSize.value === 0 ? '√' : '',
+          handler: () => mainStore.setGridLineSize(0),
+        },
+        {
+          text: '网格（小）',
+          subText: gridLineSize.value === 25 ? '√' : '',
+          handler: () => mainStore.setGridLineSize(25),
+        },
+        {
+          text: '网格（中）',
+          subText: gridLineSize.value === 50 ? '√' : '',
+          handler: () => mainStore.setGridLineSize(50),
+        },
+        {
+          text: '网格（大）',
+          subText: gridLineSize.value === 100 ? '√' : '',
+          handler: () => mainStore.setGridLineSize(100),
+        },
+        { divider: true },
+        {
+          text: '参考线',
+          subText: showGuideLines.value ? '√' : '',
+          handler: () => mainStore.setGuideLinesState(!showGuideLines.value),
+        },
+      ],
+    },
+    {
       text: '标尺',
       subText: showRuler.value ? '√' : '',
       handler: toggleRuler,
     },
     {
-      text: '网格线',
-      handler: () => mainStore.setGridLineSize(gridLineSize.value ? 0 : 50),
-      children: [
-        {
-          text: '无',
-          subText: gridLineSize.value === 0 ? '√' : '',
-          handler: () => mainStore.setGridLineSize(0),
-        },
-        {
-          text: '小',
-          subText: gridLineSize.value === 25 ? '√' : '',
-          handler: () => mainStore.setGridLineSize(25),
-        },
-        {
-          text: '中',
-          subText: gridLineSize.value === 50 ? '√' : '',
-          handler: () => mainStore.setGridLineSize(50),
-        },
-        {
-          text: '大',
-          subText: gridLineSize.value === 100 ? '√' : '',
-          handler: () => mainStore.setGridLineSize(100),
-        },
-      ],
-    },
-    {
-      text: '重置当前页',
+      text: '重置本页',
       handler: deleteAllElements,
     },
     {

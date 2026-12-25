@@ -129,7 +129,7 @@ export default (
 ) => {
   const mainStore = useMainStore()
   const slidesStore = useSlidesStore()
-  const { activeElementIdList, activeGroupElementId } = storeToRefs(mainStore)
+  const { activeElementIdList, activeGroupElementId, showGuideLines, guideLinePositions } = storeToRefs(mainStore)
   const { viewportRatio, viewportSize } = storeToRefs(slidesStore)
   const { ctrlOrShiftKeyActive } = storeToRefs(useKeyboardStore())
 
@@ -201,6 +201,12 @@ export default (
       const edgeHeight = viewportSize.value * viewportRatio.value
       const isActiveGroupElement = element.id === activeGroupElementId.value
       
+      if (showGuideLines.value) {
+        for (const { axis, position } of guideLinePositions.value) {
+          if (axis === 'x') verticalLines.push({ value: position, range: [0, edgeHeight] })
+          else horizontalLines.push({ value: position, range: [0, edgeWidth] })
+        }
+      }
       for (const el of elementList.value) {
         if ('rotate' in el && el.rotate) continue
         if (el.type === 'line') continue
@@ -241,8 +247,8 @@ export default (
     // 对齐吸附方法
     // 将收集到的对齐吸附线与计算的目标元素当前的位置大小相关数据做对比，差值小于设定的值时执行自动缩放校正
     // 水平和垂直两个方向需要分开计算
-    const alignedAdsorption = (currentX: number | null, currentY: number | null) => {
-      const sorptionRange = 5
+    const sorptionRange = 5
+    const alignedAdsorption = (currentX: number | null, currentY: number | null, tolerance = sorptionRange) => {
 
       const _alignmentLines: AlignmentLineProps[] = []
       let isVerticalAdsorbed = false
@@ -255,7 +261,7 @@ export default (
           const min = Math.min(...range, currentX || 0)
           const max = Math.max(...range, currentX || 0)
           
-          if (Math.abs(currentY - value) < sorptionRange && !isHorizontalAdsorbed) {
+          if (Math.abs(currentY - value) < tolerance && !isHorizontalAdsorbed) {
             correctionVal.offsetY = currentY - value
             isHorizontalAdsorbed = true
             _alignmentLines.push({ type: 'horizontal', axis: {x: min - 50, y: value}, length: max - min + 100 })
@@ -268,7 +274,7 @@ export default (
           const min = Math.min(...range, (currentY || 0))
           const max = Math.max(...range, (currentY || 0))
 
-          if (Math.abs(currentX - value) < sorptionRange && !isVerticalAdsorbed) {
+          if (Math.abs(currentX - value) < tolerance && !isVerticalAdsorbed) {
             correctionVal.offsetX = currentX - value
             isVerticalAdsorbed = true
             _alignmentLines.push({ type: 'vertical', axis: {x: value, y: min - 50}, length: max - min + 100 })
@@ -371,31 +377,52 @@ export default (
         if (isCornerScaling) {
           const currentPoints = getRotateElementPoints({ width, height, left, top }, elRotate)
           const currentHandlerPoint = getResizeHandlerPoint(command, currentPoints)
-          const { offsetX, offsetY } = alignedAdsorption(currentHandlerPoint.left, currentHandlerPoint.top)
-
-          if (offsetX || offsetY) {
-            const worldCorrectionX = -offsetX
-            const worldCorrectionY = -offsetY
-
-            if (fixedRatio) {
-              const ratioDirection = command === OperateResizeHandlers.RIGHT_BOTTOM || command === OperateResizeHandlers.LEFT_TOP ? 1 : -1
-              const vectorX = Math.cos(rotateRadian) - Math.sin(rotateRadian) * ratioDirection / aspectRatio
-              const vectorY = Math.sin(rotateRadian) + Math.cos(rotateRadian) * ratioDirection / aspectRatio
-
-              if (offsetY && vectorY) revisedX = revisedX + worldCorrectionY / vectorY
-              else if (offsetX && vectorX) revisedX = revisedX + worldCorrectionX / vectorX
-              revisedY = ratioDirection * revisedX / aspectRatio
+          if (fixedRatio) {
+            // 等比缩放时角点只能沿对角线移动，以沿该轨迹的实际位移判断能否吸附。
+            const diagonalX = currentHandlerPoint.left - baseLeft
+            const diagonalY = currentHandlerPoint.top - baseTop
+            const diagonalLength = Math.hypot(diagonalX, diagonalY)
+            const minWidth = getSizeWithinRange(0, 'width')
+            const coordinateEpsilon = 1e-6
+            const findSnapWidth = (lines: AlignLine[], position: number, component: number) => {
+              if (!component) return
+              for (const { value } of lines) {
+                const offset = value - position
+                if (Math.abs(offset) < coordinateEpsilon) return
+                if (Math.abs(offset) * diagonalLength >= sorptionRange * Math.abs(component)) continue
+                const targetWidth = width + width * (offset / component)
+                if (targetWidth >= minWidth) return targetWidth
+              }
             }
-            else {
+
+            const snapWidth = findSnapWidth(horizontalLines, currentHandlerPoint.top, diagonalY) ??
+              findSnapWidth(verticalLines, currentHandlerPoint.left, diagonalX)
+            let finalPoint = currentHandlerPoint
+            if (snapWidth !== undefined && snapWidth !== width) {
+              const fromLeft = command === OperateResizeHandlers.LEFT_TOP || command === OperateResizeHandlers.LEFT_BOTTOM
+              const fromTop = command === OperateResizeHandlers.LEFT_TOP || command === OperateResizeHandlers.RIGHT_TOP
+              revisedX = (snapWidth - elOriginWidth) * (fromLeft ? -1 : 1)
+              revisedY = (snapWidth / aspectRatio - elOriginHeight) * (fromTop ? -1 : 1)
+              updateRotatedElementSize()
+              correctRotatedElementPosition()
+              finalPoint = getResizeHandlerPoint(command, getRotateElementPoints({ width, height, left, top }, elRotate))
+            }
+            // 只提示最终角点实际对齐的线，允许坐标计算带来的浮点误差。
+            alignedAdsorption(finalPoint.left, finalPoint.top, coordinateEpsilon)
+          }
+          else {
+            const { offsetX, offsetY } = alignedAdsorption(currentHandlerPoint.left, currentHandlerPoint.top)
+            if (offsetX || offsetY) {
+              const worldCorrectionX = -offsetX
+              const worldCorrectionY = -offsetY
               const localCorrectionX = Math.cos(rotateRadian) * worldCorrectionX + Math.sin(rotateRadian) * worldCorrectionY
               const localCorrectionY = Math.cos(rotateRadian) * worldCorrectionY - Math.sin(rotateRadian) * worldCorrectionX
 
               revisedX = revisedX + localCorrectionX
               revisedY = revisedY + localCorrectionY
+              updateRotatedElementSize()
+              correctRotatedElementPosition()
             }
-
-            updateRotatedElementSize()
-            correctRotatedElementPosition()
           }
         }
       }
@@ -565,6 +592,15 @@ export default (
     const operateWidth = maxX - minX
     const operateHeight = maxY - minY
     const aspectRatio = operateWidth / operateHeight
+    const guides = showGuideLines.value ? guideLinePositions.value : []
+    const snapOffset = (axis: 'x' | 'y', start: number | null, delta: number) => {
+      if (start === null) return null
+      const guide = guides.find(guide => guide.axis === axis && Math.abs(guide.position - (start + delta)) < 5)
+      return guide ? guide.position - start : null
+    }
+    const startX = command.includes('left') ? minX : command.includes('right') ? maxX : null
+    const startY = command.includes('top') ? minY : command.includes('bottom') ? maxY : null
+    const ratioSign = command === OperateResizeHandlers.RIGHT_BOTTOM || command === OperateResizeHandlers.LEFT_TOP ? 1 : -1
 
     const startPageX = e.pageX
     const startPageY = e.pageY
@@ -577,13 +613,25 @@ export default (
       const currentPageX = e.pageX
       const currentPageY = e.pageY
 
-      const x = (currentPageX - startPageX) / canvasScale.value
+      let x = (currentPageX - startPageX) / canvasScale.value
       let y = (currentPageY - startPageY) / canvasScale.value
 
       // 锁定宽高比例，逻辑同上
       if (ctrlOrShiftKeyActive.value) {
         if (command === OperateResizeHandlers.RIGHT_BOTTOM || command === OperateResizeHandlers.LEFT_TOP) y = x / aspectRatio
         if (command === OperateResizeHandlers.LEFT_BOTTOM || command === OperateResizeHandlers.RIGHT_TOP) y = -x / aspectRatio
+      }
+
+      // 只吸附正在拖动的选区边或角，成员仍按整体缩放比例更新。
+      if (guides.length) {
+        const snapX = snapOffset('x', startX, x)
+        const snapY = snapOffset('y', startY, y)
+        if (snapX !== null) x = snapX
+        if (snapY !== null) y = snapY
+        if (ctrlOrShiftKeyActive.value && isCornerResizeHandler(command)) {
+          if (snapY !== null) x = ratioSign * y * aspectRatio
+          else if (snapX !== null) y = ratioSign * x / aspectRatio
+        }
       }
 
       // 所有选中元素的整体范围
