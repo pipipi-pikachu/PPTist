@@ -1,10 +1,11 @@
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { throttle } from 'lodash'
 import { storeToRefs } from 'pinia'
 import { useSlidesStore } from '@/store'
 import { KEYS } from '@/configs/hotkey'
 import { ANIMATION_CLASS_PREFIX } from '@/configs/animation'
 import message from '@/utils/message'
+import { findVisibleSlideIndex } from '@/utils/slide'
 import type { Slide } from '@/types/slides'
 
 const AUDIENCE_SYNC_CHANNEL = 'pptist-audience-sync'
@@ -52,6 +53,17 @@ export default () => {
 
   // 动画执行状态
   const inAnimation = ref(false)
+  let animationBatch = 0
+  const elementBatches = new WeakMap<HTMLElement, number>()
+
+  const changeSlideIndex = (index: number) => {
+    animationBatch++
+    inAnimation.value = false
+    slidesStore.updateSlideIndex(index)
+  }
+
+  const prevVisibleIndex = computed(() => findVisibleSlideIndex(slides.value, slideIndex.value, -1))
+  const nextVisibleIndex = computed(() => findVisibleSlideIndex(slides.value, slideIndex.value, 1))
 
   // 最小已播放页面索引
   const playedSlidesMinIndex = ref(slideIndex.value)
@@ -65,6 +77,7 @@ export default () => {
     animationIndex.value += 1
 
     // 标记开始执行动画
+    const batch = ++animationBatch
     inAnimation.value = true
 
     let endAnimationCount = 0
@@ -78,23 +91,30 @@ export default () => {
       }
 
       const animationName = `${ANIMATION_CLASS_PREFIX}${animation.effect}`
-      
+      const replay = elRef.classList.contains(animationName)
+
       // 执行动画前先清除原有的动画状态（如果有）
       elRef.style.removeProperty('--animate-duration')
       for (const classname of elRef.classList) {
         if (classname.indexOf(ANIMATION_CLASS_PREFIX) !== -1) elRef.classList.remove(classname, `${ANIMATION_CLASS_PREFIX}animated`)
       }
-      
+      // 快速跳回时节点可能仍在播放同名动画，先让浏览器应用移除后的样式再重播。
+      if (replay) elRef.getBoundingClientRect()
+
       // 执行动画
+      elementBatches.set(elRef, batch)
       elRef.style.setProperty('--animate-duration', `${animation.duration}ms`)
       elRef.classList.add(animationName, `${ANIMATION_CLASS_PREFIX}animated`)
 
       // 执行动画结束，将“退场”以外的动画状态清除
       const handleAnimationEnd = () => {
+        if (elementBatches.get(elRef) !== batch) return
         if (animation.type !== 'out') {
           elRef.style.removeProperty('--animate-duration')
           elRef.classList.remove(animationName, `${ANIMATION_CLASS_PREFIX}animated`)
         }
+        // 离开本页后只清理原元素的样式，不再解锁或续播当前页。
+        if (batch !== animationBatch) return
 
         // 判断该位置上的全部动画都已经结束后，标记动画执行完成，并尝试继续向下执行（如果有需要）
         endAnimationCount += 1
@@ -167,6 +187,9 @@ export default () => {
     loopPlay.value = loop
   }
 
+  const firstVisibleIndex = computed(() => findVisibleSlideIndex(slides.value, -1, 1))
+  const lastVisibleIndex = computed(() => findVisibleSlideIndex(slides.value, slides.value.length, -1))
+
   const throttleMassage = throttle(function(msg) {
     message.success(msg)
   }, 1000, { leading: true, trailing: false })
@@ -180,8 +203,8 @@ export default () => {
     if (formatedAnimations.value.length && animationIndex.value > 0) {
       revokeAnimation()
     }
-    else if (slideIndex.value > 0) {
-      slidesStore.updateSlideIndex(slideIndex.value - 1)
+    else if (prevVisibleIndex.value !== -1) {
+      changeSlideIndex(prevVisibleIndex.value)
       if (slideIndex.value < playedSlidesMinIndex.value) {
         animationIndex.value = 0
         playedSlidesMinIndex.value = slideIndex.value
@@ -189,7 +212,7 @@ export default () => {
       else animationIndex.value = formatedAnimations.value.length
     }
     else {
-      if (loopPlay.value) turnSlideToIndex(slides.value.length - 1)
+      if (loopPlay.value && lastVisibleIndex.value !== -1) turnSlideToIndex(lastVisibleIndex.value)
       else throttleMassage('已经是第一页了')
     }
     inAnimation.value = false
@@ -199,13 +222,12 @@ export default () => {
     if (formatedAnimations.value.length && animationIndex.value < formatedAnimations.value.length) {
       runAnimation()
     }
-    else if (slideIndex.value < slides.value.length - 1) {
-      slidesStore.updateSlideIndex(slideIndex.value + 1)
+    else if (nextVisibleIndex.value !== -1) {
+      changeSlideIndex(nextVisibleIndex.value)
       animationIndex.value = 0
-      inAnimation.value = false
     }
     else {
-      if (loopPlay.value) turnSlideToIndex(0)
+      if (loopPlay.value && firstVisibleIndex.value !== -1) turnSlideToIndex(firstVisibleIndex.value)
       else {
         throttleMassage('已经是最后一页了')
         closeAutoPlay()
@@ -279,27 +301,25 @@ export default () => {
     syncChannel?.close()
   })
 
-  // 切换到上一张/上一张幻灯片（无视元素的入场动画）
+  // 切换到上一张/下一张可见幻灯片（无视元素的入场动画）
   const turnPrevSlide = () => {
-    slidesStore.updateSlideIndex(slideIndex.value - 1)
-    animationIndex.value = 0
+    if (prevVisibleIndex.value !== -1) turnSlideToIndex(prevVisibleIndex.value)
   }
   const turnNextSlide = () => {
-    slidesStore.updateSlideIndex(slideIndex.value + 1)
-    animationIndex.value = 0
+    if (nextVisibleIndex.value !== -1) turnSlideToIndex(nextVisibleIndex.value)
   }
 
   // 切换幻灯片到指定的页面
   const turnSlideToIndex = (index: number) => {
     syncChannel?.postMessage({ type: 'TURN_TO_INDEX', index } as SyncMessage)
-    slidesStore.updateSlideIndex(index)
+    changeSlideIndex(index)
     animationIndex.value = 0
   }
   const turnSlideToId = (id: string) => {
     const index = slides.value.findIndex(slide => slide.id === id)
     if (index !== -1) {
       syncChannel?.postMessage({ type: 'TURN_TO_ID', id } as SyncMessage)
-      slidesStore.updateSlideIndex(index)
+      changeSlideIndex(index)
       animationIndex.value = 0
     }
   }
@@ -344,6 +364,10 @@ export default () => {
     mousewheelListener,
     touchStartListener,
     touchEndListener,
+    prevVisibleIndex,
+    nextVisibleIndex,
+    firstVisibleIndex,
+    lastVisibleIndex,
     turnPrevSlide,
     turnNextSlide,
     turnSlideToIndex,

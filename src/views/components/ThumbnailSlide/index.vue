@@ -1,5 +1,6 @@
 <template>
   <div class="thumbnail-slide"
+    :class="{ 'is-hidden': showHiddenMark && slide.hidden }"
     :style="{
       width: size + 'px',
       height: size * viewportRatio + 'px',
@@ -23,6 +24,7 @@
       />
     </div>
     <div class="placeholder" v-else>加载中 ...</div>
+    <span v-if="showHiddenMark && slide.hidden" class="hidden-mark"><i-icon-park-outline:preview-close /></span>
   </div>
 </template>
 
@@ -40,6 +42,7 @@ const props = withDefaults(defineProps<{
   slide: Slide
   size: number
   visible?: boolean
+  showHiddenMark?: boolean
 }>(), {
   visible: true,
 })
@@ -58,6 +61,22 @@ provide(injectKeySlideScale, scale)
   background-color: #fff;
   overflow: hidden;
   user-select: none;
+  position: relative;
+
+  &.is-hidden > .elements {
+    opacity: .75;
+  }
+}
+.hidden-mark {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  padding: 2px 4px;
+  display: flex;
+  background-color: rgba($color: #000, $alpha: .65);
+  color: #fff;
+  border-radius: $borderRadius;
+  font-size: 13px;
 }
 .elements {
   transform-origin: 0 0;

@@ -17,7 +17,7 @@
             <PopoverMenuItem>替换并保持尺寸</PopoverMenuItem>
           </FileInput>
         </template>
-        <button class="toolbar-btn arrow" aria-label="更多图片替换方式"><i-icon-park-outline:down /></button>
+        <button class="toolbar-btn arrow"><i-icon-park-outline:down /></button>
       </Popover>
     </ButtonGroup>
   </div>

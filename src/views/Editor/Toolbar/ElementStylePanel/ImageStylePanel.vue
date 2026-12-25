@@ -70,7 +70,7 @@
             <PopoverMenuItem>替换并保持尺寸</PopoverMenuItem>
           </FileInput>
         </template>
-        <Button last class="popover-btn" aria-label="更多图片替换方式"><i-icon-park-outline:down /></Button>
+        <Button last class="popover-btn"><i-icon-park-outline:down /></Button>
       </Popover>
     </ButtonGroup>
     <Button class="full-width-btn" @click="resetImage()"><i-icon-park-outline:undo /> 重置样式</Button>

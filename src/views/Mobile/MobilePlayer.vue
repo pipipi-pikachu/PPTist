@@ -20,13 +20,14 @@
             'current': index === slideIndex,
             'before': index < slideIndex,
             'after': index > slideIndex,
-            'hide': (index === slideIndex - 1 || index === slideIndex + 1) && slide.turningMode !== slidesWithTurningMode[slideIndex].turningMode,
-            'last': index === slideIndex - 1,
-            'next': index === slideIndex + 1,
+            'hide': (index === prevVisibleIndex || index === nextVisibleIndex) && slide.turningMode !== slidesWithTurningMode[slideIndex].turningMode,
+            'last': index === prevVisibleIndex,
+            'next': index === nextVisibleIndex,
           }
         ]"
         v-for="(slide, index) in slidesWithTurningMode" 
         :key="slide.id"
+        v-show="!slide.hidden || index === slideIndex"
       >
         <div 
           class="slide-content" 
@@ -34,7 +35,7 @@
             width: slideSize.width + 'px',
             height: slideSize.height + 'px',
           }"
-          v-if="Math.abs(slideIndex - index) < 2"
+          v-if="index === slideIndex || index === prevVisibleIndex || index === nextVisibleIndex"
         >
           <ThumbnailSlide 
             :slide="slide" 
@@ -68,17 +69,15 @@ defineProps<{
 }>()
 
 const slidesStore = useSlidesStore()
-const { slides, slideIndex, viewportRatio } = storeToRefs(slidesStore)
+const { slideIndex, viewportRatio } = storeToRefs(slidesStore)
 
-const { slidesWithTurningMode } = useSlidesWithTurningMode()
+const { slidesWithTurningMode, prevVisibleIndex, nextVisibleIndex } = useSlidesWithTurningMode()
 
 const toolVisible = ref(false)
 
 const playerSize = ref({ width: 0, height: 0 })
 
 onMounted(() => {
-  if (slideIndex.value !== 0) slidesStore.updateSlideIndex(0)
-
   playerSize.value = {
     width: document.body.clientHeight,
     height: document.body.clientWidth,
@@ -121,15 +120,14 @@ const touchEndListener = (e: TouchEvent) => {
   const offsetAbsX = Math.abs(offsetX)
   const offsetAbsY = Math.abs(offsetY)
 
-  if ( offsetAbsX > offsetAbsY && offsetAbsX > 50 ) {
-    if (offsetX < 0 && slideIndex.value > 0) slidesStore.updateSlideIndex(slideIndex.value - 1)
-    if (offsetX > 0 && slideIndex.value < slides.value.length - 1) slidesStore.updateSlideIndex(slideIndex.value + 1)
+  let targetIndex = -1
+  if (offsetAbsX > offsetAbsY && offsetAbsX > 50) {
+    targetIndex = offsetX < 0 ? prevVisibleIndex.value : nextVisibleIndex.value
   }
-
-  if ( offsetAbsY > offsetAbsX && offsetAbsY > 50 ) {
-    if (offsetY > 0 && slideIndex.value > 0) slidesStore.updateSlideIndex(slideIndex.value - 1)
-    if (offsetY < 0 && slideIndex.value < slides.value.length - 1) slidesStore.updateSlideIndex(slideIndex.value + 1)
+  else if (offsetAbsY > offsetAbsX && offsetAbsY > 50) {
+    targetIndex = offsetY > 0 ? prevVisibleIndex.value : nextVisibleIndex.value
   }
+  if (targetIndex !== -1) slidesStore.updateSlideIndex(targetIndex)
 }
 </script>
 

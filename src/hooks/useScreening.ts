@@ -1,5 +1,7 @@
 import { useScreenStore, useSlidesStore } from '@/store'
 import { enterFullscreen, exitFullscreen, isFullscreen } from '@/utils/fullscreen'
+import { findVisibleSlideIndex } from '@/utils/slide'
+import message from '@/utils/message'
 
 export default () => {
   const screenStore = useScreenStore()
@@ -13,7 +15,9 @@ export default () => {
 
   // 进入放映状态（从第一页开始）
   const enterScreeningFromStart = () => {
-    slidesStore.updateSlideIndex(0)
+    const index = findVisibleSlideIndex(slidesStore.slides, -1, 1)
+    if (index === -1) return message.warning('没有可放映的幻灯片')
+    slidesStore.updateSlideIndex(index)
     enterScreening()
   }
 

@@ -58,7 +58,7 @@
           :key="slide.id"
           @click="turnSlideToIndex(index)"
         >
-          <ThumbnailSlide :slide="slide" :size="120 / viewportRatio" :visible="index < slidesLoadLimit" />
+          <ThumbnailSlide :slide="slide" :size="120 / viewportRatio" :visible="index < slidesLoadLimit" showHiddenMark />
         </div>
       </div>
     </div>
@@ -111,6 +111,10 @@ const {
   mousewheelListener,
   touchStartListener,
   touchEndListener,
+  prevVisibleIndex,
+  nextVisibleIndex,
+  firstVisibleIndex,
+  lastVisibleIndex,
   turnPrevSlide,
   turnNextSlide,
   turnSlideToIndex,
@@ -169,24 +173,24 @@ const contextmenus = (): ContextmenuItem[] => {
     {
       text: '上一页',
       subText: '↑ ←',
-      disable: slideIndex.value <= 0,
+      disable: prevVisibleIndex.value === -1,
       handler: () => turnPrevSlide(),
     },
     {
       text: '下一页',
       subText: '↓ →',
-      disable: slideIndex.value >= slides.value.length - 1,
+      disable: nextVisibleIndex.value === -1,
       handler: () => turnNextSlide(),
     },
     {
       text: '第一页',
-      disable: slideIndex.value === 0,
-      handler: () => turnSlideToIndex(0),
+      disable: firstVisibleIndex.value === -1 || slideIndex.value === firstVisibleIndex.value,
+      handler: () => turnSlideToIndex(firstVisibleIndex.value),
     },
     {
       text: '最后一页',
-      disable: slideIndex.value === slides.value.length - 1,
-      handler: () => turnSlideToIndex(slides.value.length - 1),
+      disable: lastVisibleIndex.value === -1 || slideIndex.value === lastVisibleIndex.value,
+      handler: () => turnSlideToIndex(lastVisibleIndex.value),
     },
     { divider: true },
     {

@@ -808,6 +808,8 @@ export type SlideType = 'cover' | 'contents' | 'transition' | 'content' | 'end'
  * turningMode?: 翻页方式
  * 
  * slideType?: 页面类型
+ *
+ * hidden?: 隐藏幻灯片（放映时跳过）
  */
 export interface Slide {
   id: string
@@ -819,6 +821,7 @@ export interface Slide {
   turningMode?: TurningMode
   sectionTag?: SectionTag
   type?: SlideType
+  hidden?: boolean
 }
 
 /**

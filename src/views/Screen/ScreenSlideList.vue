@@ -8,9 +8,9 @@
           'current': index === slideIndex,
           'before': index < slideIndex,
           'after': index > slideIndex,
-          'hide': (index === slideIndex - 1 || index === slideIndex + 1) && slide.turningMode !== slidesWithTurningMode[slideIndex].turningMode,
-          'last': index === slideIndex - 1,
-          'next': index === slideIndex + 1,
+          'hide': (index === prevVisibleIndex || index === nextVisibleIndex) && slide.turningMode !== slidesWithTurningMode[slideIndex].turningMode,
+          'last': index === prevVisibleIndex,
+          'next': index === nextVisibleIndex,
         }
       ]"
       v-for="(slide, index) in slidesWithTurningMode" 
@@ -22,7 +22,7 @@
           width: slideWidth + 'px',
           height: slideHeight + 'px',
         }"
-        v-if="Math.abs(slideIndex - index) < 2 || slide.animations?.length"
+        v-if="index === slideIndex || index === prevVisibleIndex || index === nextVisibleIndex || (!slide.hidden && slide.animations?.length)"
       >
         <ScreenSlide 
           :slide="slide" 
@@ -55,7 +55,7 @@ const props = defineProps<{
 
 const { slideIndex, viewportSize } = storeToRefs(useSlidesStore())
 
-const { slidesWithTurningMode } = useSlidesWithTurningMode()
+const { slidesWithTurningMode, prevVisibleIndex, nextVisibleIndex } = useSlidesWithTurningMode()
 
 const scale = computed(() => props.slideWidth / viewportSize.value)
 provide(injectKeySlideScale, scale)

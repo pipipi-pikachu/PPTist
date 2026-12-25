@@ -17,7 +17,7 @@
         @click="changeSlideIndex(index)"
       >
         <div class="label">{{ index + 1 }}</div>
-        <ThumbnailSlide class="thumbnail" :slide="element" :size="120" :visible="index < slidesLoadLimit" />
+        <ThumbnailSlide class="thumbnail" :slide="element" :size="120" :visible="index < slidesLoadLimit" showHiddenMark />
       </div>
     </template>
   </Draggable>

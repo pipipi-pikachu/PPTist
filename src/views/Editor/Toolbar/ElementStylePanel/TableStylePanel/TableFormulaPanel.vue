@@ -23,7 +23,7 @@
               </PopoverMenuItem>
             </div>
           </template>
-          <Button class="formula-function-button" :disabled="table?.lock" aria-label="选择函数模板" @click="functionsVisible = !functionsVisible">
+          <Button class="formula-function-button" :disabled="table?.lock" @click="functionsVisible = !functionsVisible">
             <i-icon-park-outline:down />
           </Button>
         </Popover>

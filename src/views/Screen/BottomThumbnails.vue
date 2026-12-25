@@ -11,7 +11,7 @@
         :key="slide.id"
         @click="turnSlideToIndex(index)"
       >
-        <ThumbnailSlide :slide="slide" :size="100 / viewportRatio" :visible="index < slidesLoadLimit" />
+        <ThumbnailSlide :slide="slide" :size="100 / viewportRatio" :visible="index < slidesLoadLimit" showHiddenMark />
       </div>
     </div>
   </div>
@@ -22,15 +22,17 @@ import { nextTick, useTemplateRef, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useSlidesStore } from '@/store'
 import useLoadSlides from '@/hooks/useLoadSlides'
-import useExecPlay from './hooks/useExecPlay'
 
 import ThumbnailSlide from '@/views/components/ThumbnailSlide/index.vue'
+
+defineProps<{
+  turnSlideToIndex: (index: number) => void
+}>()
 
 const { slides, slideIndex, viewportRatio } = storeToRefs(useSlidesStore())
 
 const thumbnailsRef = useTemplateRef<HTMLElement>('thumbnailsRef')
 
-const { turnSlideToIndex } = useExecPlay()
 const { slidesLoadLimit } = useLoadSlides()
 
 const handleMousewheelThumbnails = (e: WheelEvent) => {

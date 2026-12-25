@@ -2,9 +2,12 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useSlidesStore } from '@/store'
 import { SLIDE_ANIMATIONS } from '@/configs/animation'
+import { findVisibleSlideIndex } from '@/utils/slide'
 
 export default () => {
-  const { slides } = storeToRefs(useSlidesStore())
+  const { slides, slideIndex } = storeToRefs(useSlidesStore())
+  const prevVisibleIndex = computed(() => findVisibleSlideIndex(slides.value, slideIndex.value, -1))
+  const nextVisibleIndex = computed(() => findVisibleSlideIndex(slides.value, slideIndex.value, 1))
 
   const slidesWithTurningMode = computed(() => {
     return slides.value.map(slide => {
@@ -23,5 +26,7 @@ export default () => {
 
   return {
     slidesWithTurningMode,
+    prevVisibleIndex,
+    nextVisibleIndex,
   }
 }

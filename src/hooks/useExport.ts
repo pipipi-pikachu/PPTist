@@ -81,7 +81,7 @@ export default () => {
   }
 
   // 导出图片版PPTX
-  const exportImagePPTX = (domRefs: NodeListOf<Element>) => {
+  const exportImagePPTX = (domRefs: NodeListOf<Element>, _slides: Slide[]) => {
     exporting.value = true
     
     setTimeout(() => {
@@ -103,8 +103,9 @@ export default () => {
       }
 
       Promise.all(promiseArr.map(func => func())).then(imgs => {
-        for (const data of imgs) {
+        for (const [index, data] of imgs.entries()) {
           const pptxSlide = pptx.addSlide()
+          if (_slides[index].hidden) pptxSlide.hidden = true
           pptxSlide.addImage({
             data,
             x: 0,
@@ -511,6 +512,7 @@ export default () => {
 
     for (const slide of _slides) {
       const pptxSlide = pptx.addSlide()
+      if (slide.hidden) pptxSlide.hidden = true
 
       if (slide.background) {
         const background = slide.background

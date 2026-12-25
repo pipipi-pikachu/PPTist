@@ -124,6 +124,17 @@ export default () => {
     addHistorySnapshot()
   }
 
+  const allSelectedSlidesHidden = computed(() => selectedSlides.value.every(slide => slide.hidden))
+
+  // 仅当选中的页面全部隐藏时取消隐藏，混合选择时统一隐藏。
+  const toggleSlideHidden = () => {
+    const hidden = !allSelectedSlidesHidden.value
+    for (const slide of selectedSlides.value) {
+      if (slide.hidden !== hidden) slidesStore.updateSlide({ hidden }, slide.id)
+    }
+    addHistorySnapshot()
+  }
+
   // 将当前页复制后删除（剪切）
   // 由于复制操作会导致多选状态消失，所以需要提前将需要删除的页面ID进行缓存
   const cutSlide = () => {
@@ -197,6 +208,8 @@ export default () => {
     createSlideByTemplate,
     copyAndPasteSlide,
     deleteSlide,
+    allSelectedSlidesHidden,
+    toggleSlideHidden,
     cutSlide,
     selectAllSlide,
     sortSlides,

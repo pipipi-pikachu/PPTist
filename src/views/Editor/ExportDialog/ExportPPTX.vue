@@ -122,7 +122,7 @@ const execExport = () => {
   } 
   else {
     const slideRefs = imageThumbnailsRef.value!.querySelectorAll('.export-thumbnail')
-    exportImagePPTX(slideRefs)
+    exportImagePPTX(slideRefs, selectedSlides.value)
   }
 }
 </script>
