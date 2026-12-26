@@ -75,6 +75,7 @@ declare module 'vue' {
     'IIconParkOutline:fullwidth': typeof import('~icons/icon-park-outline/fullwidth')['default']
     'IIconParkOutline:github': typeof import('~icons/icon-park-outline/github')['default']
     'IIconParkOutline:graphicDesign': typeof import('~icons/icon-park-outline/graphic-design')['default']
+    'IIconParkOutline:gridFour': typeof import('~icons/icon-park-outline/grid-four')['default']
     'IIconParkOutline:group': typeof import('~icons/icon-park-outline/group')['default']
     'IIconParkOutline:hamburgerButton': typeof import('~icons/icon-park-outline/hamburger-button')['default']
     'IIconParkOutline:helpcenter': typeof import('~icons/icon-park-outline/helpcenter')['default']

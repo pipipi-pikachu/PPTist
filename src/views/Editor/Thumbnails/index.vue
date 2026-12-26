@@ -1,10 +1,14 @@
 <template>
   <div 
-    class="thumbnails"
+    class="thumbnails" :class="{ 'overview': overview }"
     @mousedown="() => setThumbnailsFocus(true)"
-    v-click-outside="() => setThumbnailsFocus(false)"
+    v-click-outside="() => !overview && setThumbnailsFocus(false)"
   >
-    <div class="add-slide">
+    <div class="overview-header" v-if="overview">
+      <span>幻灯片总览 · 共 {{ slides.length }} 页<span v-if="selectedSlidesIndex.length > 1"> · 已选 {{ selectedSlidesIndex.length }} 页</span></span>
+      <div class="return-btn" @click="setOverview(false)"><i-icon-park-outline:logout /> 返回编辑</div>
+    </div>
+    <div class="add-slide" v-else>
       <div class="btn" @click="createSlide()"><i-icon-park-outline:plus class="icon" />新幻灯片</div>
       <Popover trigger="click" placement="bottom-start" v-model:value="presetLayoutPopoverVisible" center>
         <template #content>
@@ -65,19 +69,22 @@
             }"
             @mousedown="$event => handleClickSlideThumbnail($event, index)"
             @click="$event => handleThumbnailClick($event, index)"
-            @dblclick="enterScreening()"
+            @dblclick="overview ? setOverview(false, index) : enterScreening()"
             v-contextmenu="contextmenusThumbnailItem"
           >
             <div class="label" :class="{ 'offset-left': index >= 99 }">{{ fillDigit(index + 1, 2) }}</div>
-            <ThumbnailSlide class="thumbnail" :slide="element" :size="120" :visible="index < slidesLoadLimit" showHiddenMark />
+            <ThumbnailSlide class="thumbnail" :slide="element" :size="overview ? 220 : 120" :visible="index < slidesLoadLimit || (overview && index === slideIndex)" showHiddenMark />
   
-            <div class="note-flag" v-if="element.notes && element.notes.length" @click="openNotesPanel()">{{ element.notes.length }}</div>
+            <div class="note-flag" v-if="element.notes && element.notes.length" @click="openNotesPanel(index)">{{ element.notes.length }}</div>
           </div>
         </div>
       </template>
     </Draggable>
 
-    <div class="page-number">幻灯片 {{slideIndex + 1}} / {{slides.length}}</div>
+    <div class="page-number" v-if="!overview" @click="setOverview(true)">
+      <i-icon-park-outline:grid-four class="grid-icon" />
+      <span>幻灯片 {{slideIndex + 1}} / {{slides.length}}</span>
+    </div>
   </div>
 </template>
 
@@ -88,6 +95,7 @@ import { useMainStore, useSlidesStore, useKeyboardStore } from '@/store'
 import type { Slide, SlideTheme } from '@/types/slides'
 import type { DraggableEvent } from '@/types/draggable'
 import { fillDigit } from '@/utils/common'
+import { pasteCustomClipboardString } from '@/utils/clipboard'
 import { isElementInViewport } from '@/utils/element'
 import type { ContextmenuItem } from '@/components/Contextmenu/types'
 import useSlideHandler from '@/hooks/useSlideHandler'
@@ -114,6 +122,8 @@ const selectedSlidesIndex = computed(() => [...new Set([..._selectedSlidesIndex.
   .filter(index => index >= 0 && index < slides.value.length).sort((a, b) => a - b))
 
 const presetLayoutPopoverVisible = ref(false)
+const overview = ref(false)
+let sidebarScrollTop = 0
 
 const hasSection = computed(() => {
   return slides.value.some(item => item.sectionTag)
@@ -183,6 +193,43 @@ const changeSlideIndex = (index: number) => {
   if (slideIndex.value === index) return
   slidesStore.updateSlideIndex(index)
 }
+
+const setOverview = async (visible: boolean, index?: number) => {
+  const list: HTMLElement | undefined = thumbnailsRef.value?.$el
+  if (!list || dragging.value || overview.value === visible) return
+  if (visible) {
+    sidebarScrollTop = list.scrollTop
+    presetLayoutPopoverVisible.value = false
+    mainStore.setActiveElementIdList([])
+    mainStore.setEditorareaFocus(false)
+    setThumbnailsFocus(true)
+  }
+  else if (index !== undefined) {
+    mainStore.updateSelectedSlidesIndex([])
+    changeSlideIndex(index)
+  }
+  overview.value = visible
+  await nextTick()
+  if (!visible) list.scrollTop = sidebarScrollTop
+  const active = list.querySelector<HTMLElement>('.thumbnail-item.active')
+  if (active && !isElementInViewport(active, list)) active.scrollIntoView({ block: 'nearest' })
+}
+
+// 总览沿用缩略图快捷键，粘贴只接受幻灯片。
+watch(overview, (visible, _, onCleanup) => {
+  if (!visible) return
+  const handlePaste = (event: ClipboardEvent) => {
+    if (editingSectionId.value) return
+    event.preventDefault()
+    event.stopPropagation()
+    const text = event.clipboardData?.getData('text/plain')
+    if (!text) return
+    const clipboardData = pasteCustomClipboardString(text)
+    if (clipboardData?.type === 'slides') addSlidesFromData(clipboardData.data)
+  }
+  document.addEventListener('paste', handlePaste, true)
+  onCleanup(() => document.removeEventListener('paste', handlePaste, true))
+})
 
 // 点击缩略图
 const handleClickSlideThumbnail = (e: MouseEvent, index: number) => {
@@ -284,7 +331,8 @@ const handleDragEnd = ({ newIndex, oldIndex, oldIndices, newIndices, keys, cance
 }
 
 // 打开批注面板
-const openNotesPanel = () => {
+const openNotesPanel = (index: number) => {
+  if (overview.value) setOverview(false, index)
   mainStore.setNotesPanelState(true)
 }
 
@@ -585,11 +633,88 @@ const contextmenusThumbnailItem = (): ContextmenuItem[] => {
 }
 .page-number {
   height: 40px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   font-size: 12px;
   border-top: 1px solid $borderColor;
-  line-height: 40px;
-  text-align: center;
   color: #666;
+  cursor: pointer;
+
+  .grid-icon {
+    font-size: 13px;
+  }
+  span {
+    line-height: 1.1;
+  }
+  &:hover {
+    background: $lightGray;
+    color: $themeColor;
+  }
+}
+.overview-header {
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  border-bottom: 1px solid $borderColor;
+  font-size: 13px;
+
+  .return-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+
+    &:hover {
+      color: $themeColor;
+    }
+  }
+}
+.thumbnails.overview {
+  width: 100%;
+  position: fixed;
+  inset: 0;
+  z-index: 4900;
+  border: 0;
+
+  .thumbnail-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 220px);
+    align-content: start;
+    justify-content: center;
+    gap: 24px;
+    padding: 24px;
+    background: $lightGray;
+  }
+  .thumbnail-container {
+    position: relative;
+  }
+  .thumbnail-item {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 0;
+  }
+  .label {
+    position: static;
+  }
+  .section-title {
+    max-width: calc(100% - 40px);
+    height: auto;
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    padding: 0;
+    z-index: 1;
+  }
+  .note-flag {
+    top: 5px;
+    left: 5px;
+  }
 }
 .section-title {
   height: 26px;

@@ -270,7 +270,7 @@ export default () => {
       e.preventDefault()
       create()
     }
-    if (key === KEYS.TAB) {
+    if (editorAreaFocus.value && key === KEYS.TAB) {
       if (disableHotkeys.value) return
       e.preventDefault()
       tabActiveElement()
