@@ -516,6 +516,7 @@ const updateViewportRatio = (value: string | number) => {
   padding-bottom: 56.25%;
   border: 1px dashed $borderColor;
   border-radius: $borderRadius;
+  overflow: hidden;
   position: relative;
   transition: all $transitionDelay;
 
@@ -551,6 +552,7 @@ const updateViewportRatio = (value: string | number) => {
 
   padding-bottom: 27%;
   border-radius: $borderRadius;
+  overflow: hidden;
   position: relative;
   cursor: pointer;
 
@@ -563,6 +565,7 @@ const updateViewportRatio = (value: string | number) => {
     padding: 8px;
     border: 1px solid $borderColor;
     border-radius: $borderRadius;
+    overflow: hidden;
   }
 
   .text {

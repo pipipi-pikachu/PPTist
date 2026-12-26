@@ -415,6 +415,7 @@ const execAI = async (command: string) => {
 .list {
   background-color: $lightGray;
   padding: 4px 4px 4px 20px;
+  border-radius: $borderRadius;
   cursor: pointer;
 
   &:not(:nth-child(3n)) {

@@ -125,7 +125,7 @@ const close = () => {
     .emoji-type {
       padding: 2px 4px;
       text-align: center;
-      border-radius: 4px;
+      border-radius: $borderRadius;
       user-select: none;
       flex-shrink: 0;
       cursor: pointer;
@@ -166,6 +166,8 @@ const close = () => {
     height: 38px;
     position: relative;
     border: 1px solid $borderColor;
+    border-radius: $borderRadius;
+    overflow: hidden;
     cursor: pointer;
 
     &:hover {

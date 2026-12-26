@@ -32,7 +32,7 @@
     </div>
 
     <div class="add-element-handler">
-      <div class="insert-handler-item group-btn" :class="{ 'active': creatingElement?.type === 'text' }" v-tooltip="'插入文字'">
+      <div class="insert-handler-item group-btn" :class="{ 'active': textTypeSelectVisible || creatingElement?.type === 'text' }" v-tooltip="'插入文字'">
         <div class="group-btn-main" @click="drawText()"><i-icon-park-outline:font-size class="icon" /> <span class="text">文本框</span></div>
         
         <Popover trigger="click" v-model:value="textTypeSelectVisible" style="height: 100%;" :offset="10">
@@ -43,7 +43,7 @@
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
       </div>
-      <div class="insert-handler-item group-btn" :class="{ 'active': creatingCustomShape || creatingElement?.type === 'shape' }" v-tooltip="'插入形状'" :offset="10">
+      <div class="insert-handler-item group-btn" :class="{ 'active': shapePoolVisible || shapeMenuVisible || creatingCustomShape || creatingElement?.type === 'shape' }" v-tooltip="'插入形状'" :offset="10">
         <Popover trigger="click" style="height: 100%;" v-model:value="shapePoolVisible" :offset="10">
           <template #content>
             <ShapePool @select="shape => drawShape(shape)" />
@@ -60,7 +60,7 @@
           <span class="arrow"><i-icon-park-outline:down /></span>
         </Popover>
       </div>
-      <div class="insert-handler-item group-btn" v-tooltip="'插入图片'">
+      <div class="insert-handler-item group-btn" :class="{ 'active': imageMenuVisible }" v-tooltip="'插入图片'">
         <FileInput style="height: 100%;" @change="files => insertImageElement(files)">
           <div class="group-btn-main"><i-icon-park-outline:picture class="icon" /> <span class="text">图片</span></div>
         </FileInput>
@@ -79,7 +79,7 @@
         <template #content>
           <LinePool @select="line => drawLine(line)" />
         </template>
-        <div class="insert-handler-item" :class="{ 'active': creatingElement?.type === 'line' }" v-tooltip="'插入线条'">
+        <div class="insert-handler-item" :class="{ 'active': linePoolVisible || creatingElement?.type === 'line' }" v-tooltip="'插入线条'">
           <i-icon-park-outline:connection class="icon" /> <span class="text">线条</span>
         </div>
       </Popover>
@@ -87,7 +87,7 @@
         <template #content>
           <ChartPool @select="chart => { createChartElement(chart); chartPoolVisible = false }" />
         </template>
-        <div class="insert-handler-item" v-tooltip="'插入图表'">
+        <div class="insert-handler-item" :class="{ 'active': chartPoolVisible }" v-tooltip="'插入图表'">
           <i-icon-park-outline:chart-proportion class="icon" /> <span class="text">图表</span>
         </div>
       </Popover>
@@ -98,7 +98,7 @@
             @insert="({ row, col }) => { createTableElement(row, col); tableGeneratorVisible = false }"
           />
         </template>
-        <div class="insert-handler-item" v-tooltip="'插入表格'">
+        <div class="insert-handler-item" :class="{ 'active': tableGeneratorVisible }" v-tooltip="'插入表格'">
           <i-icon-park-outline:insert-table class="icon" /> <span class="text">表格</span>
         </div>
       </Popover>
@@ -113,7 +113,7 @@
             @insertAudio="({ src, ext }) => { createAudioElement(src, ext); mediaInputVisible = false }"
           />
         </template>
-        <div class="insert-handler-item" v-tooltip="'插入音视频'">
+        <div class="insert-handler-item" :class="{ 'active': mediaInputVisible }" v-tooltip="'插入音视频'">
           <i-icon-park-outline:video-two class="icon" /> <span class="text">音视频</span>
         </div>
       </Popover>

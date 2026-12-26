@@ -291,6 +291,7 @@ const setBackgroundImage = () => {
   background-position: center;
   background-color: $lightGray;
   margin-bottom: 10px;
+  border-radius: $borderRadius;
 }
 .full-width-btn {
   width: 100%;

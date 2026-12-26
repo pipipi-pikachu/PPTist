@@ -99,6 +99,7 @@ declare module 'vue' {
     'IIconParkOutline:next': typeof import('~icons/icon-park-outline/next')['default']
     'IIconParkOutline:offScreenOne': typeof import('~icons/icon-park-outline/off-screen-one')['default']
     'IIconParkOutline:orderedList': typeof import('~icons/icon-park-outline/ordered-list')['default']
+    'IIconParkOutline:page': typeof import('~icons/icon-park-outline/page')['default']
     'IIconParkOutline:pause': typeof import('~icons/icon-park-outline/pause')['default']
     'IIconParkOutline:peoplesTwo': typeof import('~icons/icon-park-outline/peoples-two')['default']
     'IIconParkOutline:picture': typeof import('~icons/icon-park-outline/picture')['default']

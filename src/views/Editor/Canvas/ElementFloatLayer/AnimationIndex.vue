@@ -42,6 +42,7 @@ const animationIndexStyle = computed(() => {
     display: flex;
     justify-content: center;
     align-items: center;
+    border-radius: 2px;
 
     & + .index-item {
       margin-top: 5px;

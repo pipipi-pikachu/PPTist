@@ -5,7 +5,7 @@
     v-click-outside="() => setThumbnailsFocus(false)"
   >
     <div class="add-slide">
-      <div class="btn" @click="createSlide()"><i-icon-park-outline:plus class="icon" />添加幻灯片</div>
+      <div class="btn" @click="createSlide()"><i-icon-park-outline:plus class="icon" />新幻灯片</div>
       <Popover trigger="click" placement="bottom-start" v-model:value="presetLayoutPopoverVisible" center>
         <template #content>
           <Templates 
@@ -13,7 +13,10 @@
             @selectAll="({ slides, theme }) => { insertAllTemplates({ slides, theme }); presetLayoutPopoverVisible = false }"
           />
         </template>
-        <div class="select-btn"><i-icon-park-outline:down /></div>
+        <div class="select-btn" :class="{ 'active': presetLayoutPopoverVisible }" v-tooltip="'预置模板'">
+          <i-icon-park-outline:page class="layout-icon" />
+          <i-icon-park-outline:down class="arrow" />
+        </div>
       </Popover>
     </div>
 
@@ -430,38 +433,75 @@ const contextmenusThumbnailItem = (): ContextmenuItem[] => {
 }
 .add-slide {
   height: 40px;
+  padding: 5px 6px;
   font-size: 12px;
   display: flex;
+  align-items: center;
   flex-shrink: 0;
   border-bottom: 1px solid $borderColor;
   cursor: pointer;
 
   .btn {
     flex: 1;
+    min-width: 0;
+    height: 30px;
+    font-size: 14px;
     display: flex;
     justify-content: center;
     align-items: center;
+    border-radius: $borderRadius;
 
     &:hover {
-      background-color: $lightGray;
+      background-color: #f4f5f7;
     }
   }
   .select-btn {
-    width: 30px;
-    height: 100%;
+    width: 36px;
+    height: 30px;
+    margin-left: 5px;
+    gap: 2px;
+    padding-left: 4px;
+    position: relative;
     display: flex;
     justify-content: center;
     align-items: center;
-    border-left: 1px solid $borderColor;
+    color: $textColor;
+    border-radius: $borderRadius;
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: -3px;
+      top: 8px;
+      bottom: 8px;
+      width: 1px;
+      background-color: $borderColor;
+    }
 
     &:hover {
-      background-color: $lightGray;
+      color: #525d69;
+      background-color: #f1f3f5;
+    }
+    &.active {
+      color: $themeColor;
+      background-color: rgba($themeColor, .07);
+
+      .arrow {
+        transform: rotate(180deg);
+      }
+    }
+    .layout-icon {
+      font-size: 14px;
+    }
+    .arrow {
+      font-size: 10px;
+      transition: transform $transitionDelayFast;
     }
   }
 
   .icon {
     margin-right: 3px;
-    font-size: 12px;
+    font-size: 13px;
   }
 }
 .thumbnail-list {

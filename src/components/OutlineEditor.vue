@@ -322,7 +322,7 @@ const contextmenus = (el: HTMLElement): ContextmenuItem[] => {
       content: '';
       width: 32px;
       height: 22px;
-      border-radius: 2px;
+      border-radius: $borderRadius;
       background-color: #fff;
       border: 1px solid $themeColor;
       color: $themeColor;

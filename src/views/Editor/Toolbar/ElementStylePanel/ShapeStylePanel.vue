@@ -457,6 +457,7 @@ const updateInset = (index: number, value: number) => {
   padding-bottom: 56.25%;
   border: 1px dashed $borderColor;
   border-radius: $borderRadius;
+  overflow: hidden;
   position: relative;
   transition: all $transitionDelay;
 

@@ -4,7 +4,6 @@
       <Popover 
         trigger="click" 
         v-model:value="animationPoolVisible" 
-        @update:value="visible => handlePopoverVisibleChange(visible)"
         style="width: 100%;"
       >
         <template #content>
@@ -336,17 +335,17 @@ const addAnimation = (type: AnimationType, effect: string) => {
 
 // 动画选择面板打开600ms后再移除遮罩层，否则打开面板后迅速滑入鼠标预览会导致抖动
 const popoverMaskHide = ref(false)
-const handlePopoverVisibleChange = (visible: boolean) => {
-  if (visible) {
-    setTimeout(() => popoverMaskHide.value = true, 600)
-  }
-  else popoverMaskHide.value = false
-}
+watch(animationPoolVisible, (visible, _, onCleanup) => {
+  popoverMaskHide.value = false
+  if (!visible) return
+
+  const timer = setTimeout(() => popoverMaskHide.value = true, 600)
+  onCleanup(() => clearTimeout(timer))
+})
 
 const openAnimationPool = (elementId: string) => {
   animationPoolVisible.value = true
   handleAnimationId.value = elementId
-  handlePopoverVisibleChange(true)
 }
 
 const animations = {

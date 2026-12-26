@@ -232,7 +232,7 @@ const close = () => {
 }
 .note {
   border: 1px solid #eee;
-  border-radius: 4px;
+  border-radius: $borderRadius;
   padding: 10px;
 
   & + .note {

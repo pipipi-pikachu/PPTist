@@ -55,6 +55,9 @@ onUnmounted(() => {
 })
 
 onMounted(() => {
+  let shouldEmitShow = false
+  let shouldEmitHide = false
+
   instance.value = tippy(triggerRef.value!, {
     content: contentRef.value!,
     allowHTML: true,
@@ -69,18 +72,18 @@ onMounted(() => {
     theme: 'popover',
     onShow() {
       contentVisible.value = true
+      shouldEmitShow = !props.value
+      if (shouldEmitShow) emit('update:value', true)
     },
     onShown() {
-      if (!props.value) {
-        emit('update:value', true)
-        emit('show')
-      }
+      if (shouldEmitShow) emit('show')
+    },
+    onHide() {
+      shouldEmitHide = props.value
+      if (shouldEmitHide) emit('update:value', false)
     },
     onHidden() {
-      if (props.value) {
-        emit('update:value', false)
-        emit('hide')
-      }
+      if (shouldEmitHide) emit('hide')
       contentVisible.value = false
     },
   })

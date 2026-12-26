@@ -87,25 +87,45 @@ const emit = defineEmits<{
 
   &.card {
     height: 40px;
+    padding: 5px 6px 0;
     font-size: 12px;
     flex-shrink: 0;
+    background-color: $lightGray;
+    border-bottom: 1px solid $borderColor;
 
     .tab {
       flex: 1;
+      min-width: 0;
+      padding: 0 4px;
+      position: relative;
       display: flex;
       justify-content: center;
       align-items: center;
-      background-color: $lightGray;
-      border-bottom: 1px solid $borderColor;
+      color: #41464b;
+      border-radius: $borderRadius $borderRadius 0 0;
+      transition: background-color $transitionDelayFast, color $transitionDelayFast, box-shadow $transitionDelayFast;
       cursor: pointer;
 
       &.active {
-        background-color: transparent;
-        border-bottom-color: transparent;
+        color: var(--color, $themeColor);
+        background-color: #fff;
+        box-shadow: inset 0 1px 0 $borderColor, inset 1px 0 0 $borderColor, inset -1px 0 0 $borderColor;
+
+        &::after {
+          content: '';
+          position: absolute;
+          height: 1px;
+          bottom: -1px;
+          left: 1px;
+          right: 1px;
+          background-color: #fff;
+          pointer-events: none;
+        }
       }
 
-      & + .tab {
-        border-left: 1px solid $borderColor;
+      &.disabled {
+        opacity: 0.35;
+        cursor: default;
       }
     }
   }
