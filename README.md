@@ -67,9 +67,11 @@ Browser access: http://127.0.0.1:5173/
 - Copy/paste pages
 - Adjust page order
 - Create sections
+- Hide slides
 - Background settings (solid color, gradient, image)
 - Set canvas size
 - Gridlines
+- Guides
 - Rulers
 - Canvas zoom and move
 - Theme settings
@@ -147,6 +149,7 @@ Browser access: http://127.0.0.1:5173/
 - Width
 - Style (solid, dashed, dotted)
 - Endpoint style
+- Line endpoints stay attached as connected elements move
 #### Charts (bar, column, line, area, scatter, pie, donut, radar, funnel)
 - Chart type conversion
 - Data editing
@@ -160,7 +163,10 @@ Browser access: http://127.0.0.1:5173/
 - Add/delete rows and columns
 - Theme settings (theme color, header, total row, first column, last column)
 - Merge cells
-- Cell styles (fill color, text color, bold, italic, underline, strikethrough, alignment)
+- Adjust row height and column width
+- Cell styles (fill color, text color, bold, italic, underline, strikethrough, alignment, padding, line height)
+- Rich text editing in cells, similar to editing text elements
+- Calculations using cell formulas
 - Border
 #### Video
 - Preview cover settings
