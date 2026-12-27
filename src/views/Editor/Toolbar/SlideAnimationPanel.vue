@@ -28,6 +28,7 @@ import type { TurningMode } from '@/types/slides'
 import { SLIDE_ANIMATIONS } from '@/configs/animation'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import message from '@/utils/message'
+import modal from '@/utils/modal'
 import Button from '@/components/Button.vue'
 
 const slidesStore = useSlidesStore()
@@ -47,11 +48,15 @@ const updateTurningMode = (mode: TurningMode) => {
 }
 
 // 将当前页的切换页面方式应用到全部页面
-const applyAllSlide = () => {
+const applyAllSlide = async () => {
+  const turningMode = currentSlide.value.turningMode
+  const confirmed = await modal.confirm('将当前页的切换效果应用到全部幻灯片？', { title: '应用切换效果' })
+  if (!confirmed) return
+
   const newSlides = slides.value.map(slide => {
     return {
       ...slide,
-      turningMode: currentSlide.value.turningMode,
+      turningMode,
     }
   })
   slidesStore.setSlides(newSlides)

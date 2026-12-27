@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <Transition name="modal-fade">
+    <Transition name="modal-fade" @after-leave="emit('afterLeave')">
       <div class="modal" ref="modalRef" v-show="visible" :style="wrapStyle || {}" tabindex="-1" @keyup.esc="onEsc()">
         <div class="mask" @click="onClickMask()"></div>
         <Transition name="modal-zoom"
@@ -40,6 +40,7 @@ const modalRef = useTemplateRef<HTMLDivElement>('modalRef')
 const emit = defineEmits<{
   (event: 'update:visible', payload: boolean): void
   (event: 'closed'): void
+  (event: 'afterLeave'): void
 }>()
 
 const contentVisible = ref(false)

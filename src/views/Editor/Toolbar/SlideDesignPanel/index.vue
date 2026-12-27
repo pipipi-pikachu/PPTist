@@ -252,11 +252,11 @@
     </template>
 
     <div class="row">
-      <Button style="flex: 1;" @click="applyThemeToAllSlides(moreThemeConfigsVisible)"><i-icon-park-outline:check /> 应用主题到全部</Button>
+      <Button style="flex: 1;" @click="confirmApplyTheme()"><i-icon-park-outline:check /> 应用主题到全部</Button>
     </div>
 
     <div class="row">
-      <Button style="flex: 1;" @click="applyFontToAllSlides(theme.fontName)"><i-icon-park-outline:check /> 全局统一字体</Button>
+      <Button style="flex: 1;" @click="confirmApplyFont()"><i-icon-park-outline:check /> 全局统一字体</Button>
     </div>
 
     <div class="row">
@@ -284,7 +284,7 @@
 
           <div class="btns">
             <Button type="primary" size="small" @click="applyPresetTheme(item)">设置</Button>
-            <Button type="primary" size="small" style="margin-top: 3px;" @click="applyPresetTheme(item, true)">设置并应用</Button>
+            <Button type="primary" size="small" style="margin-top: 3px;" @click="confirmApplyPresetTheme(item)">设置并应用</Button>
           </div>
         </div>
       </div>
@@ -330,12 +330,13 @@ import type {
   SlideBackgroundImageSize,
   LineStyleType,
 } from '@/types/slides'
-import { PRESET_THEMES } from '@/configs/theme'
+import { PRESET_THEMES, type PresetTheme } from '@/configs/theme'
 import { FONTS } from '@/configs/font'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useSlideTheme from '@/hooks/useSlideTheme'
 import { getImageDataURL } from '@/utils/image'
 import { toFixed } from '@/utils/common'
+import modal from '@/utils/modal'
 
 import ThemeStylesExtract from './ThemeStylesExtract.vue'
 import ThemeColorsSetting from './ThemeColorsSetting.vue'
@@ -457,15 +458,41 @@ const uploadBackgroundImage = (files: FileList) => {
 }
 
 // 应用当前页背景到全部页面
-const applyBackgroundAllSlide = () => {
+const applyBackgroundAllSlide = async () => {
+  const background = currentSlide.value.background
+  const confirmed = await modal.confirm('将当前页的背景应用到全部幻灯片？', { title: '应用背景到全部' })
+  if (!confirmed) return
+
   const newSlides = slides.value.map(slide => {
     return {
       ...slide,
-      background: currentSlide.value.background,
+      background,
     }
   })
   slidesStore.setSlides(newSlides)
   addHistorySnapshot()
+}
+
+const confirmApplyTheme = () => {
+  const applyAll = moreThemeConfigsVisible.value
+  modal.confirm('将当前主题应用到全部幻灯片？', {
+    title: '应用主题到全部',
+    onOk: () => applyThemeToAllSlides(applyAll),
+  })
+}
+
+const confirmApplyFont = () => {
+  modal.confirm(`将全部幻灯片的文字统一为全局字体？`, {
+    title: '全局统一字体',
+    onOk: () => applyFontToAllSlides(theme.value.fontName),
+  })
+}
+
+const confirmApplyPresetTheme = (preset: PresetTheme) => {
+  modal.confirm('将此预置主题设为文稿主题，并应用到全部幻灯片？', {
+    title: '设置并应用预置主题',
+    onOk: () => applyPresetTheme(preset, true),
+  })
 }
 
 // 设置主题

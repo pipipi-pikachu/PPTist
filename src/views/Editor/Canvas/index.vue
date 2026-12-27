@@ -157,6 +157,7 @@ import Operate from './Operate/index.vue'
 import LinkDialog from './LinkDialog.vue'
 import Modal from '@/components/Modal.vue'
 import message from '@/utils/message'
+import modal from '@/utils/modal'
 
 const mainStore = useMainStore()
 const {
@@ -363,7 +364,12 @@ const contextmenus = (): ContextmenuItem[] => {
     },
     {
       text: '重置本页',
-      handler: deleteAllElements,
+      handler: async () => {
+        const slide = currentSlide.value
+        if (!slide.elements.length) return
+        const confirmed = await modal.confirm(`清空本页的全部元素？`, { title: '重置本页' })
+        if (confirmed && currentSlide.value.id === slide.id) deleteAllElements()
+      },
     },
     {
       text: '气泡菜单',

@@ -371,10 +371,7 @@ const contextmenusSection = (el: HTMLElement): ContextmenuItem[] => {
     },
     {
       text: '删除节和幻灯片',
-      handler: () => {
-        mainStore.setActiveElementIdList([])
-        removeSectionSlides(sectionId)
-      },
+      handler: () => removeSectionSlides(sectionId),
     },
     {
       text: '删除所有节',

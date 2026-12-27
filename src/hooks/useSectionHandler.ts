@@ -1,10 +1,12 @@
 import { storeToRefs } from 'pinia'
 import { nanoid } from 'nanoid'
-import { useSlidesStore } from '@/store'
+import { useMainStore, useSlidesStore } from '@/store'
+import modal from '@/utils/modal'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useSlideHandler from '@/hooks/useSlideHandler'
 
 export default () => {
+  const mainStore = useMainStore()
   const slidesStore = useSlidesStore()
   const { slides } = storeToRefs(slidesStore)
 
@@ -40,10 +42,11 @@ export default () => {
     addHistorySnapshot()
   }
 
-  const removeSectionSlides = (sectionId: string) => {
+  const removeSectionSlides = async (sectionId: string) => {
     let startIndex = 0
     if (sectionId) {
       startIndex = slides.value.findIndex(slide => slide.sectionTag?.id === sectionId)
+      if (startIndex === -1) return
     }
     const ids: string[] = []
     
@@ -54,6 +57,14 @@ export default () => {
       ids.push(slide.id)
     }
 
+    const section = slides.value[startIndex].sectionTag
+    const name = section ? (section.title || '无标题节') : '默认节'
+    const confirmed = await modal.confirm(`将删除「${name}」及其中的 ${ids.length} 张幻灯片。`, { title: '删除节和幻灯片' })
+    if (!confirmed) return
+
+    const existingIds = new Set(slides.value.map(slide => slide.id))
+    if (!ids.every(id => existingIds.has(id))) return
+    mainStore.setActiveElementIdList([])
     deleteSlide(ids)
   }
 
