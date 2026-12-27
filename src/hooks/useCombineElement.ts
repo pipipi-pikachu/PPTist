@@ -3,6 +3,7 @@ import { storeToRefs } from 'pinia'
 import { nanoid } from 'nanoid'
 import { useMainStore, useSlidesStore } from '@/store'
 import type { PPTElement } from '@/types/slides'
+import message from '@/utils/message'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 export default () => {
@@ -22,42 +23,56 @@ export default () => {
     const firstGroupId = activeElementList.value[0].groupId
     if (!firstGroupId) return true
 
-    const inSameGroup = activeElementList.value.every(el => (el.groupId && el.groupId) === firstGroupId)
-    return !inSameGroup
+    const inSameGroup = activeElementList.value.every(el => el.groupId === firstGroupId)
+    return !inSameGroup || currentSlide.value.elements.some(el => el.groupId === firstGroupId && !activeElementIdList.value.includes(el.id))
   })
 
   /**
    * 组合当前选中的元素：给当前选中的元素赋予一个相同的分组ID
    */
   const combineElements = () => {
-    if (!activeElementList.value.length) return
-
-    // 生成一个新元素列表进行后续操作
-    let newElementList: PPTElement[] = JSON.parse(JSON.stringify(currentSlide.value.elements))
-
-    // 生成分组ID
-    const groupId = nanoid(10)
-
-    // 收集需要组合的元素列表，并赋上唯一分组ID
-    const combineElementList: PPTElement[] = []
-    for (const element of newElementList) {
-      if (activeElementIdList.value.includes(element.id)) {
-        element.groupId = groupId
-        combineElementList.push(element)
-      }
+    if (!canCombine.value) return
+    const slide = currentSlide.value
+    const selectedIds = new Set(activeElementIdList.value)
+    const oldGroupIds = new Set(activeElementList.value.flatMap(el => el.groupId ? [el.groupId] : []))
+    const remaining = slide.elements.filter(el => !selectedIds.has(el.id))
+    const remainingCounts = new Map<string, number>()
+    for (const { groupId } of remaining) {
+      if (groupId && oldGroupIds.has(groupId)) remainingCounts.set(groupId, (remainingCounts.get(groupId) || 0) + 1)
     }
 
-    // 确保该组合内所有元素成员的层级是连续的，具体操作方法为：
-    // 先获取到该组合内最上层元素的层级，将本次需要组合的元素从新元素列表中移除，
-    // 再根据最上层元素的层级位置，将上面收集到的需要组合的元素列表一起插入到新元素列表中合适的位置
-    const combineElementMaxLevel = newElementList.findIndex(_element => _element.id === combineElementList[combineElementList.length - 1].id)
-    const combineElementIdList = combineElementList.map(_element => _element.id)
-    newElementList = newElementList.filter(_element => !combineElementIdList.includes(_element.id))
+    // 只有完整并入的旧组才可能把动画带入新组；部分选中的组保留自己的身份。
+    const animatedGroups = new Set<string>()
+    for (const { groupId } of slide.animations || []) {
+      if (groupId && oldGroupIds.has(groupId) && !remainingCounts.has(groupId)) animatedGroups.add(groupId)
+    }
+    if (animatedGroups.size > 1) {
+      message.warning('所选的多个组合各自有动画，无法直接合并。')
+      return
+    }
+    const [inheritedGroupId] = animatedGroups
+    const groupId = inheritedGroupId || nanoid(10)
+    const members = activeElementList.value.map(el => ({ ...el, groupId }))
+    const newElementList = remaining.map(el => {
+      if (!el.groupId || remainingCounts.get(el.groupId) !== 1) return el
+      const member = { ...el }
+      delete member.groupId
+      return member
+    })
 
-    const insertLevel = combineElementMaxLevel - combineElementList.length + 1
-    newElementList.splice(insertLevel, 0, ...combineElementList)
+    // 沿用原来最高选中成员的层级；若插入点会切开旧组，则移到该组上方。
+    const highest = slide.elements.findIndex(el => el.id === members[members.length - 1].id)
+    let insertLevel = highest - members.length + 1
+    const lowerGroup = newElementList[insertLevel - 1]?.groupId
+    while (lowerGroup && newElementList[insertLevel]?.groupId === lowerGroup) insertLevel++
+    newElementList.splice(insertLevel, 0, ...members)
 
-    slidesStore.updateSlide({ elements: newElementList })
+    const animations = slide.animations?.filter(item => item.groupId !== undefined
+      ? remainingCounts.get(item.groupId) !== 1
+      : !inheritedGroupId || !selectedIds.has(item.elId))
+    const removed = animations?.length !== slide.animations?.length
+    slidesStore.updateSlide({ elements: newElementList, ...(removed && { animations }) })
+    mainStore.setActiveGroupElementId('')
     addHistorySnapshot()
   }
 
@@ -65,20 +80,23 @@ export default () => {
    * 取消组合元素：移除选中元素的分组ID
    */
   const uncombineElements = () => {
-    if (!activeElementList.value.length) return
-    const hasElementInGroup = activeElementList.value.some(item => item.groupId)
-    if (!hasElementInGroup) return
-    
-    const newElementList: PPTElement[] = JSON.parse(JSON.stringify(currentSlide.value.elements))
+    const groupIds = new Set(activeElementList.value.flatMap(el => el.groupId ? [el.groupId] : []))
+    if (!groupIds.size) return
+
+    const slide = currentSlide.value
+    const animations = slide.animations?.filter(item => !item.groupId || !groupIds.has(item.groupId))
+    const removed = animations?.length !== slide.animations?.length
+    const newElementList: PPTElement[] = JSON.parse(JSON.stringify(slide.elements))
     for (const element of newElementList) {
-      if (activeElementIdList.value.includes(element.id) && element.groupId) delete element.groupId
+      if (element.groupId && groupIds.has(element.groupId)) delete element.groupId
     }
-    slidesStore.updateSlide({ elements: newElementList })
+    slidesStore.updateSlide({ elements: newElementList, ...(removed && { animations }) })
 
     // 取消组合后，需要重置激活元素状态
     // 默认重置为当前正在操作的元素,如果不存在则重置为空
     const handleElementIdList = handleElementId.value ? [handleElementId.value] : []
     mainStore.setActiveElementIdList(handleElementIdList)
+    mainStore.setActiveGroupElementId('')
 
     addHistorySnapshot()
   }

@@ -7,7 +7,7 @@
       zIndex: elementIndex,
       color: theme.fontColor,
       fontFamily: theme.fontName,
-      visibility: needWaitAnimation ? 'hidden' : 'visible',
+      visibility: inAnimationGroup ? 'inherit' : needWaitAnimation ? 'hidden' : 'visible',
     }"
     :title="elementInfo.link?.target || ''"
     @click="$event => openLink($event)"
@@ -38,6 +38,7 @@ import ScreenAudioElement from '@/views/components/element/AudioElement/ScreenAu
 const props = defineProps<{
   elementInfo: PPTElement
   elementIndex: number
+  inAnimationGroup?: boolean
   animationIndex: number
   turnSlideToId: (id: string) => void
   manualExitFullscreen: () => void

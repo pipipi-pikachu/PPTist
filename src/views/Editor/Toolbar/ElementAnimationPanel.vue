@@ -1,6 +1,6 @@
 <template>
   <div class="element-animation-panel">
-    <div class="element-animation" v-if="handleElement">
+    <div class="element-animation" v-if="target && !conflictTip">
       <Popover 
         trigger="click" 
         v-model:value="animationPoolVisible" 
@@ -47,6 +47,12 @@
       </Popover>
     </div>
 
+    <template v-else-if="target && conflictTip">
+      <Button class="element-animation-btn" disabled>
+        <i-icon-park-outline:effects /> 添加动画
+      </Button>
+      <div class="conflict-tip">{{conflictTip}}</div>
+    </template>
     <div class="tip" v-else><i-icon-park-outline:click style="margin-right: 5px;" /> 选中画布中的元素添加动画</div>
     
     <Divider />
@@ -62,17 +68,17 @@
       @end="handleDragEnd"
     >
       <template #item="{ element }">
-        <div class="sequence-item" :class="[element.type, { 'active': handleElement?.id === element.elId }]" @click="selectElement(element.elId)">
+        <div class="sequence-item" :class="[element.type, { 'active': targetKey === element.targetKey }]" @click="selectAnimationTarget(element)">
           <div class="sequence-content">
             <div class="index">{{element.index}}</div>
-            <div class="text">「{{element.elType}}」{{element.animationEffect}}</div>
+            <div class="text">「{{element.label}}」{{element.animationEffect}}</div>
             <div class="handler">
-              <i-icon-park-outline:play-one class="handler-btn" v-tooltip="'预览'" @click.stop="runAnimation(element.elId, element.effect, element.duration)" />
+              <i-icon-park-outline:play-one class="handler-btn" v-tooltip="'预览'" @click.stop="runAnimation(element.id)" />
               <i-icon-park-outline:close-small class="handler-btn" v-tooltip="'删除'" @click.stop="deleteAnimation(element.id)" />
             </div>
           </div>
 
-          <div class="configs" v-if="handleElementAnimation[0]?.elId === element.elId">
+          <div class="configs" v-if="targetKey === element.targetKey">
             <Divider :margin="16" />
 
             <div class="config-item">
@@ -100,7 +106,7 @@
               />
             </div>
             <div class="config-item">
-              <Button style="width: 100%;" @click="openAnimationPool(element.id)"><i-icon-park-outline:switch /> 更换动画</Button>
+              <Button style="width: 100%;" :disabled="!!conflictTip" @click="openAnimationPool(element.id)"><i-icon-park-outline:switch /> 更换动画</Button>
             </div>
           </div>
         </div>
@@ -109,19 +115,20 @@
 
     <template v-if="animationSequence.length >= 2">
       <Divider />
-      <Button @click="runAllAnimation()">
-        <i-icon-park-outline:pause v-if="animateIn" /><i-icon-park-outline:play-one v-else /> {{ animateIn ? '停止预览' : '预览全部'}}
+      <Button @click="toggleAllAnimations()">
+        <i-icon-park-outline:pause v-if="previewingAll" /><i-icon-park-outline:play-one v-else /> {{ previewingAll ? '停止预览' : '预览全部'}}
       </Button>
     </template>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { nanoid } from 'nanoid'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
-import type { AnimationTrigger, AnimationType, PPTAnimation } from '@/types/slides'
+import type { DraggableEvent } from '@/types/draggable'
+import type { AnimationTarget, AnimationTrigger, AnimationType, PPTAnimation } from '@/types/slides'
 import { 
   ENTER_ANIMATIONS,
   EXIT_ANIMATIONS,
@@ -131,8 +138,10 @@ import {
   ANIMATION_CLASS_PREFIX,
 } from '@/configs/animation'
 import { ELEMENT_TYPE_ZH } from '@/configs/element'
-import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 import useSelectElement from '@/hooks/useSelectElement'
+import useHistorySnapshot from '@/hooks/useHistorySnapshot'
+import { getAnimationTargetKey } from '@/utils/animation'
+import useAnimationTarget from './useAnimationTarget'
 
 import Tabs from '@/components/Tabs.vue'
 import Divider from '@/components/Divider.vue'
@@ -168,7 +177,10 @@ interface TabItem {
 const animationTypes: AnimationType[] = ['in', 'out', 'attention']
 
 const slidesStore = useSlidesStore()
-const { handleElement, handleElementId } = storeToRefs(useMainStore())
+const mainStore = useMainStore()
+const { hiddenElementIdList, handleElementId, animationPreview } = storeToRefs(mainStore)
+const { target, groups } = useAnimationTarget()
+const targetKey = computed(() => target.value ? getAnimationTargetKey(target.value) : '')
 const { currentSlide, formatedAnimations, currentSlideAnimations } = storeToRefs(slidesStore)
 
 const tabs: TabItem[] = [
@@ -177,160 +189,127 @@ const tabs: TabItem[] = [
   { key: 'attention', label: '强调', color: '#e8b76a' },
 ]
 const activeTab = ref('in')
-const animateIn = ref(false)
-watch(() => handleElementId.value, () => {
-  animationPoolVisible.value = false
-})
-
 const hoverPreviewAnimation = ref('')
 const animationPoolVisible = ref(false)
-
+const handleAnimationId = ref('')
 const { addHistorySnapshot } = useHistorySnapshot()
 const { selectElement } = useSelectElement()
 
-// 当前页面的动画列表
-const animationSequence = computed(() => {
-  const animationSequence = []
-  for (let i = 0; i < formatedAnimations.value.length; i++) {
-    const item = formatedAnimations.value[i]
-    for (let j = 0; j < item.animations.length; j++) {
-      const animation = item.animations[j]
-      const el = currentSlide.value.elements.find(el => el.id === animation.elId)
-      if (!el) continue
-
-      const elType = ELEMENT_TYPE_ZH[el.type]
-      const animationEffect = animationEffects[animation.effect]
-      animationSequence.push({
-        ...animation,
-        index: j === 0 ? i + 1 : '',
-        elType,
-        animationEffect,
-      })
+// 组合和成员不能同时设置动画；添加和替换时也要重新检查，不能只依赖按钮状态。
+const conflictTip = computed(() => {
+  const selected = target.value
+  if (!selected) return ''
+  if (selected.groupId) {
+    const memberIds = new Set(groups.value.get(selected.groupId)?.map(el => el.id))
+    if (currentSlideAnimations.value.some(item => item.elId && memberIds.has(item.elId))) {
+      return '组内成员已有动画，无法为组合添加动画。'
     }
   }
-  return animationSequence
+  else {
+    const groupId = currentSlide.value.elements.find(el => el.id === selected.elId)?.groupId
+    if (groupId && currentSlideAnimations.value.some(item => item.groupId === groupId)) {
+      return '组合已有整体动画，无法为成员添加动画。'
+    }
+  }
+  return ''
 })
 
-// 当前选中元素的入场动画信息
-const handleElementAnimation = computed(() => {
-  const animations = currentSlideAnimations.value
-  const animation = animations.filter(item => item.elId === handleElementId.value)
-  return animation || []
+watch([targetKey, () => currentSlide.value?.id, conflictTip], () => {
+  animationPoolVisible.value = false
+  handleAnimationId.value = ''
 })
 
-// 删除元素动画
+// 播放序号取自放映使用的同一序列；目标由类型和 ID 共同标识。
+const animationSequence = computed(() => formatedAnimations.value.flatMap((step, index) => {
+  return step.animations.map((animation, j) => {
+    const el = animation.elId && currentSlide.value.elements.find(el => el.id === animation.elId)
+    const label = animation.groupId ? '组合' : el ? ELEMENT_TYPE_ZH[el.type] : ''
+    return {
+      ...animation,
+      targetKey: getAnimationTargetKey(animation),
+      index: j === 0 ? index + 1 : '',
+      label,
+      animationEffect: animationEffects[animation.effect],
+    }
+  })
+}))
+
+const selectAnimationTarget = (item: AnimationTarget) => {
+  if (getAnimationTargetKey(item) === targetKey.value) return
+  if (item.groupId) {
+    const members = groups.value.get(item.groupId)
+    if (!members || members.some(el => el.lock || hiddenElementIdList.value.includes(el.id))) return
+    mainStore.setActiveElementIdList(members.map(el => el.id))
+    mainStore.setActiveGroupElementId('')
+  }
+  else if (item.elId) {
+    // 整组选中时 handleElementId 可能仍是该成员，普通单选入口此时会直接返回。
+    if (target.value?.groupId && handleElementId.value === item.elId) mainStore.setActiveGroupElementId(item.elId)
+    else selectElement(item.elId)
+  }
+}
+
+const updateAnimations = (animations: PPTAnimation[]) => {
+  slidesStore.updateSlide({ animations })
+  addHistorySnapshot()
+}
+
 const deleteAnimation = (id: string) => {
-  const animations = currentSlideAnimations.value.filter(item => item.id !== id)
-  slidesStore.updateSlide({ animations })
-  addHistorySnapshot()
+  const animations = currentSlide.value.animations || []
+  updateAnimations(animations.filter(item => item.id !== id))
 }
 
-// 拖拽修改动画顺序后同步数据
-const handleDragEnd = (eventData: { newIndex: number; oldIndex: number }) => {
-  const { newIndex, oldIndex } = eventData
-  if (newIndex === undefined || oldIndex === undefined || newIndex === oldIndex) return
-
-  const animations: PPTAnimation[] = JSON.parse(JSON.stringify(currentSlideAnimations.value))
-  const animation = animations[oldIndex]
-  animations.splice(oldIndex, 1)
-  animations.splice(newIndex, 0, animation)
-  
-  slidesStore.updateSlide({ animations })
-  addHistorySnapshot()
+// 可见列表会排除失效目标、合并同一步的重复目标，不能用其下标改原数组。
+const handleDragEnd = ({ newIndex, oldIndex, keys, cancelled }: DraggableEvent) => {
+  if (cancelled || newIndex === oldIndex) return
+  const animations = [...(currentSlide.value.animations || [])]
+  const from = animations.findIndex(item => item.id === keys[0])
+  const to = animations.findIndex(item => item.id === animationSequence.value[newIndex]?.id)
+  if (from < 0 || to < 0) return
+  const [moved] = animations.splice(from, 1)
+  animations.splice(to, 0, moved)
+  updateAnimations(animations)
 }
 
-// 执行动画预览
-const runAnimation = (elId: string, effect: string, duration: number) => {
-  const elRef = document.querySelector(`#editable-element-${elId} [class^=editable-element-]`)
-  if (elRef) {
-    const animationName = `${ANIMATION_CLASS_PREFIX}${effect}`
-    document.documentElement.style.setProperty('--animate-duration', `${duration}ms`)
-    elRef.classList.add(`${ANIMATION_CLASS_PREFIX}animated`, animationName)
+const runAnimation = (animationId: string) => {
+  mainStore.setAnimationPreview({ slideId: currentSlide.value.id, animationId })
+}
+const previewingAll = computed(() => !!animationPreview.value && !animationPreview.value.animationId)
+const toggleAllAnimations = () => {
+  mainStore.setAnimationPreview(previewingAll.value ? null : { slideId: currentSlide.value.id })
+}
+onBeforeUnmount(() => mainStore.setAnimationPreview(null))
 
-    const handleAnimationEnd = () => {
-      document.documentElement.style.removeProperty('--animate-duration')
-      elRef.classList.remove(`${ANIMATION_CLASS_PREFIX}animated`, animationName)
-    }
-    elRef.addEventListener('animationend', handleAnimationEnd, { once: true })
-  }
+// 只修改当前选中目标上仍存在的那一条动画。
+const updateAnimation = (id: string, patch: Partial<Pick<PPTAnimation, 'trigger' | 'duration' | 'effect' | 'type'>>) => {
+  const animations = currentSlide.value.animations || []
+  updateAnimations(animations.map(item => item.id === id ? { ...item, ...patch } : item))
 }
 
-// 执行所有动画预览
-const runAllAnimation = async () => {
-  animateIn.value = !animateIn.value
-  for (let i = 0; i < animationSequence.value.length; i++) {
-    if (!animateIn.value) break
-    const item = animationSequence.value[i]
-    if (item.index !== 1 && item.trigger !== 'meantime') await new Promise(resolve => setTimeout(resolve, item.duration + 100)) 
-    runAnimation(item.elId, item.effect, item.duration)
-    if (i >= animationSequence.value.length - 1) animateIn.value = false
-  }
-}
-
-// 修改元素动画持续时间
 const updateElementAnimationDuration = (id: string, duration: number) => {
-  if (duration < 100 || duration > 5000) return
-
-  const animations = currentSlideAnimations.value.map(item => {
-    if (item.id === id) return { ...item, duration }
-    return item
-  })
-  slidesStore.updateSlide({ animations })
-  addHistorySnapshot()
+  if (duration >= 100 && duration <= 5000) updateAnimation(id, { duration })
 }
+const updateElementAnimationTrigger = (id: string, trigger: AnimationTrigger) => updateAnimation(id, { trigger })
 
-// 修改触发方式
-const updateElementAnimationTrigger = (id: string, trigger: AnimationTrigger) => {
-  const animations = currentSlideAnimations.value.map(item => {
-    if (item.id === id) return { ...item, trigger }
-    return item
-  })
-  slidesStore.updateSlide({ animations })
-  addHistorySnapshot()
-}
-
-// 修改元素动画，并执行一次预览
-const updateElementAnimation = (type: AnimationType, effect: string) => {
-  const animations = currentSlideAnimations.value.map(item => {
-    if (item.id === handleAnimationId.value) return { ...item, type, effect }
-    return item
-  })
-  slidesStore.updateSlide({ animations })
-  animationPoolVisible.value = false
-  addHistorySnapshot()
-
-  const animationItem = currentSlideAnimations.value.find(item => item.elId === handleElementId.value)
-  const duration = animationItem?.duration || ANIMATION_DEFAULT_DURATION
-
-  setTimeout(() => {
-    runAnimation(handleElementId.value, effect, duration)
-  }, 0)
-}
-
-const handleAnimationId = ref('')
-// 添加元素动画，并执行一次预览
 const addAnimation = (type: AnimationType, effect: string) => {
-  if (handleAnimationId.value) {
-    updateElementAnimation(type, effect)
-    return
+  if (!animationPoolVisible.value || !target.value || conflictTip.value) return
+  let id = handleAnimationId.value
+  if (id) {
+    updateAnimation(id, { type, effect })
   }
-
-  const animations: PPTAnimation[] = JSON.parse(JSON.stringify(currentSlideAnimations.value))
-  animations.push({
-    id: nanoid(10),
-    elId: handleElementId.value,
-    type,
-    effect,
-    duration: ANIMATION_DEFAULT_DURATION,
-    trigger: ANIMATION_DEFAULT_TRIGGER,
-  })
-  slidesStore.updateSlide({ animations })
+  else {
+    id = nanoid(10)
+    updateAnimations([...(currentSlide.value.animations || []), {
+      ...target.value,
+      id,
+      type,
+      effect,
+      duration: ANIMATION_DEFAULT_DURATION,
+      trigger: ANIMATION_DEFAULT_TRIGGER,
+    }])
+  }
   animationPoolVisible.value = false
-  addHistorySnapshot()
-
-  setTimeout(() => {
-    runAnimation(handleElementId.value, effect, ANIMATION_DEFAULT_DURATION)
-  }, 0)
+  runAnimation(id)
 }
 
 // 动画选择面板打开600ms后再移除遮罩层，否则打开面板后迅速滑入鼠标预览会导致抖动
@@ -343,9 +322,10 @@ watch(animationPoolVisible, (visible, _, onCleanup) => {
   onCleanup(() => clearTimeout(timer))
 })
 
-const openAnimationPool = (elementId: string) => {
+const openAnimationPool = (animationId: string) => {
+  if (!target.value || conflictTip.value) return
   animationPoolVisible.value = true
-  handleAnimationId.value = elementId
+  handleAnimationId.value = animationId
 }
 
 const animations = {
@@ -387,6 +367,12 @@ $attentionColor: #e8b76a;
   justify-content: center;
   align-items: center;
   font-style: italic;
+}
+.conflict-tip {
+  margin-top: 6px;
+  line-height: 1.5;
+  color: #777;
+  font-size: 12px;
 }
 .animation-pool {
   width: 400px;

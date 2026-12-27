@@ -27,6 +27,7 @@ export interface MainState {
   creatingElement: CreatingElement | null
   creatingCustomShape: boolean
   toolbarState: ToolbarStates
+  animationPreview: { slideId: string; animationId?: string } | null
   clipingImageElementId: string
   isScaling: boolean
   richTextAttrs: TextAttrs
@@ -72,6 +73,7 @@ export const useMainStore = defineStore('main', {
     creatingElement: null, // 正在插入的元素信息，需要通过绘制插入的元素（文字、形状、线条）
     creatingCustomShape: false, // 正在绘制任意多边形
     toolbarState: ToolbarStates.SLIDE_DESIGN, // 右侧工具栏状态
+    animationPreview: null, // 编辑画布上的预览；未指定动画 ID 时播放整页序列
     clipingImageElementId: '', // 当前正在裁剪的图片ID  
     richTextAttrs: defaultRichTextAttrs, // 富文本状态
     tableTextAttrs: defaultTableTextAttrs, // 表格文字状态
@@ -201,6 +203,10 @@ export const useMainStore = defineStore('main', {
       this.creatingCustomShape = state
     },
   
+    setAnimationPreview(preview: MainState['animationPreview']) {
+      this.animationPreview = preview
+    },
+
     setToolbarState(toolbarState: ToolbarStates) {
       this.toolbarState = toolbarState
     },

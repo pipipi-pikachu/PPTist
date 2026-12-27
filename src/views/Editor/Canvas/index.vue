@@ -2,6 +2,7 @@
   <div 
     class="canvas" 
     ref="canvasRef"
+    @pointerdown.capture="stopPreview"
     @wheel="$event => handleMousewheelCanvas($event)"
     @mousedown="$event => handleClickBlankArea($event)"
     @dblclick="$event => handleDblClick($event)"
@@ -83,16 +84,34 @@
           :height="mouseSelection.height" 
           :quadrant="mouseSelectionQuadrant"
         />      
-        <EditableElement 
-          v-for="(element, index) in elementList" 
-          :key="element.id"
-          :elementInfo="element"
-          :elementIndex="index + 1"
-          :isMultiSelect="activeElementIdList.length > 1"
-          :selectElement="selectElement"
-          :openLinkDialog="openLinkDialog"
-          v-show="!hiddenElementIdList.includes(element.id)"
-        />
+        <template v-for="(element, index) in elementList" :key="element.id">
+          <AnimationGroup
+            v-if="previewGroups.has(element.id)"
+            :members="previewGroups.get(element.id)!"
+            :data-preview-group="element.groupId"
+            class="preview-group"
+            inert
+            v-slot="{ members }"
+          >
+            <template v-for="(member, i) in members" :key="member.id">
+              <ThumbnailElement
+                v-if="!hiddenElementIdList.includes(member.id)"
+                :data-animation-member="member.id"
+                :elementInfo="{ ...member, id: `${previewId}-${member.id}` }"
+                :elementIndex="i + 1"
+              />
+            </template>
+          </AnimationGroup>
+          <EditableElement
+            :elementInfo="element"
+            :elementIndex="index + 1"
+            :isMultiSelect="activeElementIdList.length > 1"
+            :selectElement="selectElement"
+            :openLinkDialog="openLinkDialog"
+            :class="{ 'preview-original': element.groupId && previewGroupIds.includes(element.groupId) }"
+            v-show="!hiddenElementIdList.includes(element.id)"
+          />
+        </template>
       </div>
     </div>
 
@@ -110,7 +129,7 @@
 </template>
 
 <script lang="ts" setup>
-import { nextTick, onMounted, onUnmounted, provide, ref, watch, useTemplateRef } from 'vue'
+import { nextTick, onMounted, onUnmounted, provide, ref, watch, useId, useTemplateRef } from 'vue'
 import { throttle } from 'lodash'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useKeyboardStore } from '@/store'
@@ -121,6 +140,7 @@ import { injectKeySlideScale } from '@/types/injectKey'
 import { removeAllRanges } from '@/utils/selection'
 import { KEYS } from '@/configs/hotkey'
 
+import useAnimationPreview from './hooks/useAnimationPreview'
 import useViewportSize from './hooks/useViewportSize'
 import useMouseSelection from './hooks/useMouseSelection'
 import useDrop from './hooks/useDrop'
@@ -142,6 +162,8 @@ import useSlideHandler from '@/hooks/useSlideHandler'
 import useCreateElement from '@/hooks/useCreateElement'
 import useCanvasElementList from '@/hooks/useCanvasElementList'
 
+import AnimationGroup from '@/views/components/AnimationGroup.vue'
+import ThumbnailElement from '@/views/components/ThumbnailSlide/ThumbnailElement.vue'
 import EditableElement from './EditableElement.vue'
 import MouseSelection from './MouseSelection.vue'
 import ViewportBackground from './ViewportBackground.vue'
@@ -190,6 +212,8 @@ watch(handleElementId, () => {
 })
 
 const { elementList } = useCanvasElementList(currentSlide)
+const { previewGroups, previewGroupIds, stopPreview } = useAnimationPreview(viewportRef, elementList)
+const previewId = `animation-preview-${useId()}`
 
 const canvasRef = useTemplateRef<HTMLElement>('canvasRef')
 const { dragViewport, viewportStyles } = useViewportSize(canvasRef)
@@ -403,6 +427,14 @@ provide(injectKeySlideScale, canvasScale)
 .viewport-wrapper {
   position: absolute;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.01), 0 0 12px 0 rgba(0, 0, 0, 0.1);
+}
+.preview-group {
+  pointer-events: none;
+}
+.preview-original {
+  visibility: hidden;
+  // 视频控制条等子节点有 transition: all，不能让其延迟消失。
+  opacity: 0;
 }
 .viewport {
   position: absolute;

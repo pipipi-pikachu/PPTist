@@ -2,6 +2,7 @@ import { onMounted, onUnmounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore, useKeyboardStore } from '@/store'
 import { ElementOrderCommands } from '@/types/edit'
+import type { PPTElement } from '@/types/slides'
 import { KEYS } from '@/configs/hotkey'
 
 import useSlideHandler from './useSlideHandler'
@@ -24,6 +25,7 @@ export default () => {
     disableHotkeys,
     handleElement,
     handleElementId,
+    hiddenElementIdList,
     editorAreaFocus,
     thumbnailsFocus,
     showSearchPanel,
@@ -112,17 +114,28 @@ export default () => {
   }
 
   const tabActiveElement = () => {
-    if (!currentSlide.value.elements.length) return
-    if (!handleElementId.value) {
-      const firstElement = currentSlide.value.elements[0]
-      mainStore.setActiveElementIdList([firstElement.id])
+    // 组合只占一个导航位置；不能整组选中时跳过，而不是只选其中的可用成员。
+    const targets: PPTElement[][] = []
+    const groups = new Map<string, PPTElement[]>()
+    for (const element of currentSlide.value.elements) {
+      const members = element.groupId && groups.get(element.groupId)
+      if (members) members.push(element)
+      else {
+        const target = [element]
+        targets.push(target)
+        if (element.groupId) groups.set(element.groupId, target)
+      }
+    }
+
+    const anchorId = handleElementId.value || activeElementIdList.value[0]
+    const currentIndex = targets.findIndex(target => target.some(el => el.id === anchorId))
+    for (let i = 1; i <= targets.length; i++) {
+      const target = targets[(currentIndex + i) % targets.length]
+      if (target.some(el => el.lock || hiddenElementIdList.value.includes(el.id))) continue
+      mainStore.setActiveElementIdList(target.map(el => el.id))
+      mainStore.setActiveGroupElementId('')
       return
     }
-    const currentIndex = currentSlide.value.elements.findIndex(el => el.id === handleElementId.value)
-    const nextIndex = currentIndex >= currentSlide.value.elements.length - 1 ? 0 : currentIndex + 1
-    const nextElementId = currentSlide.value.elements[nextIndex].id
-
-    mainStore.setActiveElementIdList([nextElementId])
   }
 
   const keydownListener = (e: KeyboardEvent) => {

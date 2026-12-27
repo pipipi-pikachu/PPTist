@@ -1,8 +1,9 @@
 import { storeToRefs } from 'pinia'
 import { nanoid } from 'nanoid'
 import { useSlidesStore, useMainStore } from '@/store'
-import type { PPTElement, Slide } from '@/types/slides'
+import type { PPTAnimation, PPTElement, Slide } from '@/types/slides'
 import { createSlideIdMap, createElementIdMap, getElementRange, remapLineConnections } from '@/utils/element'
+import { copyGroupAnimations } from '@/utils/animation'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 export default () => {
@@ -16,7 +17,7 @@ export default () => {
    * 添加指定的元素数据（一组）
    * @param elements 元素列表数据
    */
-  const addElementsFromData = (elements: PPTElement[]) => {
+  const addElementsFromData = (elements: PPTElement[], groupAnimations: PPTAnimation[] = []) => {
     const { groupIdMap, elIdMap } = createElementIdMap(elements)
 
     const firstElement = elements[0]
@@ -56,6 +57,10 @@ export default () => {
       if (element.groupId) element.groupId = groupIdMap[element.groupId]
     }
     slidesStore.addElement(elements)
+    if (groupAnimations.length) {
+      const copies = copyGroupAnimations(groupAnimations, groupIdMap)
+      slidesStore.updateSlide({ animations: [...(currentSlide.value.animations || []), ...copies] })
+    }
     mainStore.setActiveElementIdList(Object.values(elIdMap))
     addHistorySnapshot()
   }
@@ -89,7 +94,8 @@ export default () => {
       if (slide.animations) {
         for (const animation of slide.animations) {
           animation.id = nanoid(10)
-          animation.elId = elIdMap[animation.elId]
+          if (animation.groupId !== undefined) animation.groupId = groupIdMap[animation.groupId]
+          else animation.elId = elIdMap[animation.elId]
         }
       }
       return {

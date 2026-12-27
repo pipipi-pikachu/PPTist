@@ -713,14 +713,15 @@ export type PPTElement = PPTTextElement | PPTImageElement | PPTShapeElement | PP
 
 export type AnimationType = 'in' | 'out' | 'attention'
 export type AnimationTrigger = 'click' | 'meantime' | 'auto'
+export type AnimationTarget = { elId: string; groupId?: never } | { groupId: string; elId?: never }
 
 /**
  * 元素动画
  * 
  * id: 动画id
  * 
- * elId: 元素ID
- * 
+ * elId / groupId: 动画目标，元素ID与组合ID二选一
+ *
  * effect: 动画效果
  * 
  * type: 动画类型（入场、退场、强调）
@@ -729,9 +730,8 @@ export type AnimationTrigger = 'click' | 'meantime' | 'auto'
  * 
  * trigger: 动画触发方式(click - 单击时、meantime - 与上一动画同时、auto - 上一动画之后)
  */
-export interface PPTAnimation {
+export type PPTAnimation = AnimationTarget & {
   id: string
-  elId: string
   effect: string
   type: AnimationType
   duration: number

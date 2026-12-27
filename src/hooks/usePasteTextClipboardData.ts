@@ -58,7 +58,7 @@ export default () => {
     if (typeof clipboardData === 'object') {
       const { type, data } = clipboardData
 
-      if (type === 'elements' && !onlySlide) addElementsFromData(data)
+      if (type === 'elements' && !onlySlide) addElementsFromData(data, clipboardData.groupAnimations)
       else if (type === 'slides' && !onlyElements) addSlidesFromData(data)
     }
 

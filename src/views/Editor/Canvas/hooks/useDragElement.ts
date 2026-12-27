@@ -4,6 +4,7 @@ import { useMainStore, useSlidesStore, useKeyboardStore } from '@/store'
 import type { PPTElement } from '@/types/slides'
 import type { AlignmentLineProps } from '@/types/edit'
 import { createElementIdMap, getRectRotatedRange, uniqAlignLines, detachMovedLineConnections, remapLineConnections, isSameLineConnection, type AlignLine } from '@/utils/element'
+import { copyGroupAnimations, getCopiedGroupAnimations } from '@/utils/animation'
 import useHistorySnapshot from '@/hooks/useHistorySnapshot'
 
 export default (
@@ -132,6 +133,8 @@ export default (
 
       const { groupIdMap, elIdMap } = createElementIdMap(sourceElements)
 
+      const animations = copyGroupAnimations(getCopiedGroupAnimations(slidesStore.currentSlide, sourceElements), groupIdMap)
+
       const duplicatedElements = sourceElements.map(item => {
         remapLineConnections(item, elIdMap)
         item.id = elIdMap[item.id]
@@ -141,7 +144,7 @@ export default (
       })
 
       elementList.value = [...elementList.value, ...duplicatedElements]
-      slidesStore.updateSlide({ elements: elementList.value })
+      slidesStore.updateSlide({ elements: elementList.value, ...(animations.length && { animations: [...(slidesStore.currentSlide.animations || []), ...animations] }) })
 
       // 将选中状态切换到副本元素
       const duplicatedActiveElementIdList = duplicatedElements.map(item => item.id)

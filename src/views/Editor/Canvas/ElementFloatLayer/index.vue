@@ -32,6 +32,7 @@ import { storeToRefs } from 'pinia'
 import { useMainStore, useSlidesStore } from '@/store'
 import { ElementTypes, type PPTElement } from '@/types/slides'
 import type useViewportSize from '../hooks/useViewportSize'
+import { getAnimationGroups, getAnimationGroupRange } from '@/utils/animation'
 import { getElementRange } from '@/utils/element'
 
 import AnimationIndex from './AnimationIndex.vue'
@@ -81,11 +82,27 @@ const getAnimationIndexList = (element: PPTElement) => {
 
 const animationIndexItems = computed(() => {
   const items = []
+  if (toolbarState.value !== 'elAnimation') return []
+  const groups = getAnimationGroups(props.elementList)
+  const groupIndices = new Map<string, number[]>()
+  formatedAnimations.value.forEach((step, index) => {
+    for (const { groupId } of step.animations) {
+      if (groupId) groupIndices.set(groupId, [...(groupIndices.get(groupId) || []), index])
+    }
+  })
 
   for (const element of props.elementList) {
     if (hiddenElementIdList.value.includes(element.id)) continue
 
-    const animationIndexList = toolbarState.value === 'elAnimation' ? getAnimationIndexList(element) : []
+    const groupId = element.groupId
+    if (groupId && groupIndices.has(groupId)) {
+      const members = groups.get(groupId)
+      if (members?.find(el => !hiddenElementIdList.value.includes(el.id)) === element) {
+        items.push({ element, range: getAnimationGroupRange(members), animationIndexList: groupIndices.get(groupId)! })
+      }
+      continue
+    }
+    const animationIndexList = getAnimationIndexList(element)
     if (!animationIndexList.length) continue
     const range = getElementRange(element)
 

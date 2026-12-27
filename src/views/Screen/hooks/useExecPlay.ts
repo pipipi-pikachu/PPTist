@@ -1,4 +1,4 @@
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { throttle } from 'lodash'
 import { storeToRefs } from 'pinia'
 import { useSlidesStore } from '@/store'
@@ -6,7 +6,7 @@ import { KEYS } from '@/configs/hotkey'
 import { ANIMATION_CLASS_PREFIX } from '@/configs/animation'
 import message from '@/utils/message'
 import { findVisibleSlideIndex } from '@/utils/slide'
-import type { Slide } from '@/types/slides'
+import type { PPTAnimation, Slide } from '@/types/slides'
 
 const AUDIENCE_SYNC_CHANNEL = 'pptist-audience-sync'
 
@@ -57,16 +57,36 @@ export default () => {
   const elementBatches = new WeakMap<HTMLElement, number>()
 
   const changeSlideIndex = (index: number) => {
+    if (inAnimation.value && hasGroupAnimations.value) {
+      document.querySelectorAll<HTMLElement>('.slide-item.current .screen-animation-group.animate__animated').forEach(node => {
+        node.getAnimations().forEach(animation => animation.cancel())
+        node.classList.remove(...Array.from(node.classList).filter(name => name.startsWith(ANIMATION_CLASS_PREFIX)))
+        node.style.removeProperty('--animate-duration')
+      })
+    }
     animationBatch++
     inAnimation.value = false
     slidesStore.updateSlideIndex(index)
+    if (hasGroupAnimations.value && !isAudienceMode) {
+      nextTick(() => {
+        if (slideIndex.value === index && !animationIndex.value) startFirstAnimation()
+      })
+    }
   }
 
   const prevVisibleIndex = computed(() => findVisibleSlideIndex(slides.value, slideIndex.value, -1))
   const nextVisibleIndex = computed(() => findVisibleSlideIndex(slides.value, slideIndex.value, 1))
 
+  const hasGroupAnimations = computed(() => formatedAnimations.value.some(step => step.animations.some(item => item.groupId)))
+
   // 最小已播放页面索引
   const playedSlidesMinIndex = ref(slideIndex.value)
+
+  const getAnimationNode = (animation: PPTAnimation) => {
+    const page = document.querySelector('.screen-slide-list > .slide-item.current .screen-slide')
+    if (animation.groupId !== undefined) return page?.querySelector<HTMLElement>(`[data-animation-group="${CSS.escape(animation.groupId)}"]`)
+    return page?.querySelector<HTMLElement>(`#${CSS.escape('screen-element-' + animation.elId)} [class^=base-element-]`)
+  }
 
   // 执行元素动画
   const runAnimation = () => {
@@ -75,6 +95,7 @@ export default () => {
 
     const { animations, autoNext } = formatedAnimations.value[animationIndex.value]
     animationIndex.value += 1
+    if (hasGroupAnimations.value) syncChannel?.postMessage({ type: 'EXEC_NEXT' } as SyncMessage)
 
     // 标记开始执行动画
     const batch = ++animationBatch
@@ -84,7 +105,7 @@ export default () => {
 
     // 依次执行该位置中的全部动画
     for (const animation of animations) {
-      const elRef: HTMLElement | null = document.querySelector(`#screen-element-${animation.elId} [class^=base-element-]`)
+      const elRef = getAnimationNode(animation)
       if (!elRef) {
         endAnimationCount += 1
         continue
@@ -107,9 +128,11 @@ export default () => {
       elRef.classList.add(animationName, `${ANIMATION_CLASS_PREFIX}animated`)
 
       // 执行动画结束，将“退场”以外的动画状态清除
-      const handleAnimationEnd = () => {
+      const handleAnimationEnd = (event: AnimationEvent) => {
+        if (event.target !== elRef) return
+        elRef.removeEventListener('animationend', handleAnimationEnd)
         if (elementBatches.get(elRef) !== batch) return
-        if (animation.type !== 'out') {
+        if (animation.type !== 'out' || animation.groupId) {
           elRef.style.removeProperty('--animate-duration')
           elRef.classList.remove(animationName, `${ANIMATION_CLASS_PREFIX}animated`)
         }
@@ -120,20 +143,22 @@ export default () => {
         endAnimationCount += 1
         if (endAnimationCount === animations.length) {
           inAnimation.value = false
-          if (autoNext) runAnimation()
+          if (autoNext && !(hasGroupAnimations.value && isAudienceMode)) runAnimation()
         }
       }
-      elRef.addEventListener('animationend', handleAnimationEnd, { once: true })
+      elRef.addEventListener('animationend', handleAnimationEnd)
     }
   }
 
-  onMounted(() => {
+  const startFirstAnimation = () => {
+    if (hasGroupAnimations.value && isAudienceMode) return
     const firstAnimations = formatedAnimations.value[0]
     if (firstAnimations && firstAnimations.animations.length) {
       const autoExecFirstAnimations = firstAnimations.animations.every(item => item.trigger === 'auto' || item.trigger === 'meantime')
       if (autoExecFirstAnimations) runAnimation()
     }
-  })
+  }
+  onMounted(startFirstAnimation)
 
   // 恢复已执行过的退场动画的 DOM 终态（用于观众视图初始化同步）
   // 入场动画的可见性由 animationIndex + needWaitAnimation 计算属性控制，无须额外处理
@@ -142,8 +167,8 @@ export default () => {
     for (let i = 0; i < targetIndex && i < formatedAnimations.value.length; i++) {
       const { animations } = formatedAnimations.value[i]
       for (const animation of animations) {
-        if (animation.type !== 'out') continue
-        const elRef: HTMLElement | null = document.querySelector(`#screen-element-${animation.elId} [class^=base-element-]`)
+        if (animation.groupId || animation.type !== 'out') continue
+        const elRef = getAnimationNode(animation)
         if (!elRef) continue
         const animationName = `${ANIMATION_CLASS_PREFIX}${animation.effect}`
         elRef.style.setProperty('--animate-duration', '0ms')
@@ -154,11 +179,12 @@ export default () => {
 
   // 撤销元素动画，除了将索引前移外，还需要清除动画状态
   const revokeAnimation = () => {
+    if (hasGroupAnimations.value) animationBatch++
     animationIndex.value -= 1
     const { animations } = formatedAnimations.value[animationIndex.value]
 
     for (const animation of animations) {
-      const elRef: HTMLElement | null = document.querySelector(`#screen-element-${animation.elId} [class^=base-element-]`)
+      const elRef = getAnimationNode(animation)
       if (!elRef) continue
       
       elRef.style.removeProperty('--animate-duration')
@@ -218,7 +244,9 @@ export default () => {
     inAnimation.value = false
   }
   const execNext = () => {
-    syncChannel?.postMessage({ type: 'EXEC_NEXT' } as SyncMessage)
+    // 有组动画的页面由主屏在批次实际开始时广播，观众中途加入也能跟上自动续播。
+    if (!hasGroupAnimations.value || animationIndex.value >= formatedAnimations.value.length) syncChannel?.postMessage({ type: 'EXEC_NEXT' } as SyncMessage)
+    if (hasGroupAnimations.value && isAudienceMode) inAnimation.value = false
     if (formatedAnimations.value.length && animationIndex.value < formatedAnimations.value.length) {
       runAnimation()
     }
