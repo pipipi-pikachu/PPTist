@@ -598,11 +598,13 @@ export default () => {
         }
 
         else if (el.type === 'image') {
+          const widthInches = el.width / ratioPx2Inch.value
+          const heightInches = el.height / ratioPx2Inch.value
           const options: pptxgen.ImageProps = {
             x: el.left / ratioPx2Inch.value,
             y: el.top / ratioPx2Inch.value,
-            w: el.width / ratioPx2Inch.value,
-            h: el.height / ratioPx2Inch.value,
+            w: widthInches,
+            h: heightInches,
           }
           if (isBase64Image(el.src)) options.data = el.src
           else options.path = el.src
@@ -618,22 +620,19 @@ export default () => {
           if (el.clip) {
             if (el.clip.shape === 'ellipse') options.rounding = true
 
-            const [start, end] = el.clip.range
-            const [startX, startY] = start
-            const [endX, endY] = end
+            // clip.range 是原图的百分比，原图尺寸由裁切后的显示尺寸（英寸）反推。
+            const [[startX, startY], [endX, endY]] = el.clip.range
+            const originW = widthInches / ((endX - startX) / 100)
+            const originH = heightInches / ((endY - startY) / 100)
 
-            const originW = el.width / ((endX - startX) / ratioPx2Inch.value)
-            const originH = el.height / ((endY - startY) / ratioPx2Inch.value)
-
-            options.w = originW / ratioPx2Inch.value
-            options.h = originH / ratioPx2Inch.value
-
+            options.w = originW
+            options.h = originH
             options.sizing = {
               type: 'crop',
-              x: startX / ratioPx2Inch.value * originW / ratioPx2Inch.value,
-              y: startY / ratioPx2Inch.value * originH / ratioPx2Inch.value,
-              w: (endX - startX) / ratioPx2Inch.value * originW / ratioPx2Inch.value,
-              h: (endY - startY) / ratioPx2Inch.value * originH / ratioPx2Inch.value,
+              x: startX / 100 * originW,
+              y: startY / 100 * originH,
+              w: widthInches,
+              h: heightInches,
             }
           }
 
@@ -644,8 +643,8 @@ export default () => {
             const outlineOptions: pptxgen.ShapeProps = {
               x: el.left / ratioPx2Inch.value,
               y: el.top / ratioPx2Inch.value,
-              w: el.width / ratioPx2Inch.value,
-              h: el.height / ratioPx2Inch.value,
+              w: widthInches,
+              h: heightInches,
               fill: { color: 'FFFFFF', transparency: 100 },
               line: getOutlineOption(el.outline),
               rotate: el.rotate,
