@@ -565,6 +565,8 @@ export default () => {
           const inset = el.inset || [10, 10, 10, 10]
 
           const options: pptxgen.TextPropsOptions = {
+            // 标记为文本框，避免再次导入时被识别为带文字的矩形并重复拆分。
+            isTextBox: true,
             x: el.left / ratioPx2Inch.value,
             y: el.top / ratioPx2Inch.value,
             w: el.width / ratioPx2Inch.value,
@@ -747,11 +749,16 @@ export default () => {
 
             pptxSlide.addShape('custGeom' as pptxgen.ShapeType, options)
           }
-          if (el.text) {
-            const textProps = formatHTML(el.text.content)
+          const textProps = el.text ? formatHTML(el.text.content) : []
+          // 导入的无文字形状也可能有空段落。保留带装饰或项目符号的空白文本。
+          const hasText = textProps.some(({ text, options }) =>
+            text?.trim() || options?.bullet || options?.underline || options?.strike || options?.highlight || options?.hyperlink
+          )
+          if (el.text && hasText) {
             const inset = el.text.inset || [10, 10, 10, 10]
 
             const options: pptxgen.TextPropsOptions = {
+              isTextBox: true,
               x: el.left / ratioPx2Inch.value,
               y: el.top / ratioPx2Inch.value,
               w: el.width / ratioPx2Inch.value,
